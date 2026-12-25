@@ -8,9 +8,13 @@ import { toast } from "./ui/notifications.js";
 
 const $ = id => document.getElementById(id);
 const languageButton = $("language-toggle");
+let deferredInstallPrompt = null;
+let installPromptBusy = false;
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const translations = {
-  pt: { guest:"jogador", home:"Início", gamePending:"Este jogo ainda está a ser preparado. Estamos a confirmar as regras e a desenvolver a experiência antes de abrir as partidas.", notify:"A lista de notificações será activada numa próxima versão.", premium:"A subscrição Premium será activada depois da integração e aprovação do fornecedor de pagamentos.", signedIn:"Sessão iniciada.", signedOut:"Sessão terminada.", loginLabel:"Entrar ou criar conta", logout:"Terminar sessão", visitor:"Visitante", emailHint:"Entra para sincronizar a tua conta", language:"Português", about:"Jogos da Banda é uma plataforma de jogos criada para aproximar pessoas através dos clássicos que fazem parte da nossa cultura." },
-  en: { guest:"player", home:"Home", gamePending:"This game is still in preparation. We are confirming the rules and building the experience before opening matches.", notify:"Notifications will be available in a future version.", premium:"Premium subscriptions will be enabled after payment provider integration and approval.", signedIn:"You are signed in.", signedOut:"You are signed out.", loginLabel:"Log in or create account", logout:"Sign out", visitor:"Guest", emailHint:"Log in to sync your account", language:"English", about:"Jogos da Banda is a gaming platform created to bring people together through classics that are part of our culture." }
+  pt: { guest:"jogador", home:"Início", gamePending:"Este jogo ainda está a ser preparado. Estamos a confirmar as regras e a desenvolver a experiência antes de abrir as partidas.", notify:"A lista de notificações será activada numa próxima versão.", premium:"A subscrição Premium será activada depois da integração e aprovação do fornecedor de pagamentos.", signedIn:"Sessão iniciada.", signedOut:"Sessão terminada.", loginLabel:"Entrar ou criar conta", logout:"Terminar sessão", visitor:"Visitante", emailHint:"Entra para sincronizar a tua conta", language:"Português", installApp:"Instalar aplicação", installAction:"Instalar", installCardTitle:"Leva a Banda contigo.", installCardText:"Instala a aplicação para abrir mais rápido, directamente do teu ecrã inicial.", installReady:"Disponível", installUnavailable:"Ver instruções", installDone:"Aplicação instalada", installModalTitle:"Instala a aplicação.", installModalText:"Adiciona Jogos da Banda ao teu ecrã inicial para uma experiência mais rápida e imersiva.", gotIt:"Entendi", iosInstall:"No Safari, toca em Partilhar e escolhe ‘Adicionar ao ecrã principal’. Depois confirma em ‘Adicionar’.", androidInstall:"Se a janela de instalação não aparecer, abre o menu do Chrome (⋮) e escolhe ‘Instalar aplicação’ ou ‘Adicionar ao ecrã inicial’.", desktopInstall:"Usa o ícone de instalação na barra de endereço do teu navegador, ou procura ‘Instalar Jogos da Banda’ no menu do navegador.", installedMessage:"Jogos da Banda já está instalado neste dispositivo.", installFailed:"Não foi possível abrir a instalação. Consulta as instruções.", about:"Jogos da Banda é uma plataforma de jogos criada para aproximar pessoas através dos clássicos que fazem parte da nossa cultura." },
+  en: { guest:"player", home:"Home", gamePending:"This game is still in preparation. We are confirming the rules and building the experience before opening matches.", notify:"Notifications will be available in a future version.", premium:"Premium subscriptions will be enabled after payment provider integration and approval.", signedIn:"You are signed in.", signedOut:"You are signed out.", loginLabel:"Log in or create account", logout:"Sign out", visitor:"Guest", emailHint:"Log in to sync your account", language:"English", installApp:"Install app", installAction:"Install", installCardTitle:"Take the Banda with you.", installCardText:"Install the app for a faster launch, right from your home screen.", installReady:"Available", installUnavailable:"View instructions", installDone:"App installed", installModalTitle:"Install the app.", installModalText:"Add Jogos da Banda to your home screen for a faster, more immersive experience.", gotIt:"Got it", iosInstall:"In Safari, tap Share and choose ‘Add to Home Screen’. Then confirm by tapping ‘Add’. ", androidInstall:"If the install prompt does not appear, open the Chrome menu (⋮) and choose ‘Install app’ or ‘Add to Home screen’.", desktopInstall:"Use the install icon in your browser's address bar, or look for ‘Install Jogos da Banda’ in the browser menu.", installedMessage:"Jogos da Banda is already installed on this device.", installFailed:"The install prompt could not be opened. See the instructions.", about:"Jogos da Banda is a gaming platform created to bring people together through classics that are part of our culture." }
 };
 const t = key => translations[state.language]?.[key] || translations.pt[key] || key;
 
@@ -91,6 +95,92 @@ async function performSignOut() {
   try { await signOut(); state.user = null; state.profile = null; renderAuth(); toast(t("signedOut")); navigate("home"); }
   catch (error) { toast(error.message || "Sign out failed."); }
 }
+function renderInstallAvailability() {
+  const installed = isStandalone();
+  const homeCard = $("home-install-card");
+  const profileButton = $("install-app-button");
+  const headerButton = $("header-install-button");
+  const status = $("install-status");
+  const ready = Boolean(deferredInstallPrompt);
+
+  [homeCard, profileButton, headerButton].forEach(element => {
+    if (element) element.classList.toggle("hidden", installed);
+  });
+  if (status) status.textContent = ready ? t("installReady") : t("installUnavailable");
+  if (headerButton) {
+    headerButton.title = ready ? t("installReady") : t("installUnavailable");
+    headerButton.setAttribute("aria-label", ready ? t("installReady") : t("installApp"));
+  }
+}
+function installInstructions() {
+  if (isIOS()) return t("iosInstall");
+  if (/android/i.test(navigator.userAgent)) return t("androidInstall");
+  return t("desktopInstall");
+}
+function showInstallHelp() {
+  $("install-instructions").textContent = installInstructions();
+  $("install-modal-title").textContent = t("installModalTitle");
+  $("install-modal-description").textContent = t("installModalText");
+  showModal("install-modal");
+}
+async function requestAppInstall() {
+  if (isStandalone()) {
+    toast(t("installedMessage"));
+    renderInstallAvailability();
+    return;
+  }
+
+  // The native prompt must be invoked directly from the user's click.
+  const installEvent = deferredInstallPrompt;
+  if (installEvent && !installPromptBusy) {
+    installPromptBusy = true;
+    deferredInstallPrompt = null;
+    renderInstallAvailability();
+    try {
+      await installEvent.prompt();
+      const choice = await installEvent.userChoice;
+      if (choice?.outcome === "accepted") toast(t("installDone"));
+    } catch (error) {
+      console.warn("PWA install prompt:", error);
+      showInstallHelp();
+    } finally {
+      installPromptBusy = false;
+      renderInstallAvailability();
+    }
+    return;
+  }
+  showInstallHelp();
+}
+function setupInstallExperience() {
+  // Register early so the service worker can become active before the browser
+  // evaluates the PWA installability requirements.
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" })
+      .then(registration => registration.update().catch(() => {}))
+      .catch(error => console.warn("Service worker registration:", error));
+  }
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    renderInstallAvailability();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    renderInstallAvailability();
+    toast(t("installDone"));
+  });
+
+  $("install-app-button").addEventListener("click", requestAppInstall);
+  $("home-install-button").addEventListener("click", requestAppInstall);
+  $("header-install-button").addEventListener("click", requestAppInstall);
+  $("install-modal-close").addEventListener("click", () => hideModal("install-modal"));
+  renderInstallAvailability();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) renderInstallAvailability();
+  });
+}
+
 function setupEvents() {
   document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.tab)));
   document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.go)));
@@ -113,6 +203,7 @@ function setupEvents() {
   $("premium-cta").addEventListener("click", () => toast(t("premium")));
   $("notify-game").addEventListener("click", () => { $("game-feedback").textContent = t("notify"); });
   bindModalClose();
+  setupInstallExperience();
 }
 async function init() {
   renderLanguage();
@@ -125,6 +216,5 @@ async function init() {
     } catch (error) { console.error("Supabase initialisation:", error); }
   } else console.info("Preview mode: configure js/config.js to enable Supabase authentication.");
   renderAuth();
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(console.warn));
 }
 init();
