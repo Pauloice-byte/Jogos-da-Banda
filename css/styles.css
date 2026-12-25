@@ -98,3 +98,14 @@
 .deal-deck{animation:deck-shuffle .22s ease-in-out infinite alternate}
 @keyframes deck-shuffle{from{transform:translate(-50%,-50%) rotate(-8deg) translateX(-5px)}to{transform:translate(-50%,-50%) rotate(8deg) translateX(5px)}}
 @media(max-width:380px){#sueca-modal .sueca-hand .sueca-card{margin-left:calc(-1 * var(--fan-overlap,30px))}#sueca-modal .sueca-hand .sueca-card:first-child{margin-left:0}}
+
+/* Sueca correctness and restrained interaction polish — v2.5.0 */
+#sueca-modal .sueca-card.red{color:#d32635!important}
+#sueca-modal .sueca-card.black{color:#171c20!important}
+#sueca-modal .sueca-hand .sueca-card{animation:none!important;transition:none!important}
+#sueca-modal .sueca-hand .sueca-card.is-illegal{opacity:.42;filter:saturate(.55);cursor:not-allowed;box-shadow:0 3px 7px #0003}
+#sueca-modal .sueca-hand.can-play .sueca-card.is-playable{opacity:1;filter:none;outline:2px solid #d4f36a;outline-offset:1px;box-shadow:0 0 0 3px #d4f36a22,0 8px 17px #0007}
+#sueca-modal .sueca-hand.can-play .sueca-card.is-playable:hover,#sueca-modal .sueca-hand.can-play .sueca-card.is-playable:focus-visible{transform:translateY(-10px);transition:transform .12s ease!important}
+#sueca-modal .trick-play .sueca-card{animation:none!important}
+#sueca-modal .trick-play .sueca-card.is-new-play{animation:card-land .24s cubic-bezier(.2,.8,.2,1) both!important}
+@media(prefers-reduced-motion:reduce){#sueca-modal .trick-play .sueca-card.is-new-play{animation:none!important}}
