@@ -206,3 +206,10 @@ The three computer opponents use a basic heuristic, not advanced competitive str
 - AI card selection uses the same legal-card rule.
 - Deck construction validates exactly 40 unique rank/suit combinations.
 - Existing cards in the hand do not replay entrance animations after each move; only the newly played trick card animates.
+
+
+## Version 2.6.0
+- Added Burro and Queimess to the catalogue as rule-pending card games.
+- Activated Dama with standard 8x8 checkers rules, Cuca red pieces and Eka golden pieces.
+- Dama supports legal move highlighting, mandatory captures, multi-captures, kings, captured-piece collection and a computer opponent.
+- Dama is a local single-player game against the computer; online multiplayer is not included.
