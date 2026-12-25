@@ -1,5 +1,5 @@
 // Sueca rules confirmed by the project owner on 25 Dec 2026.
-// Four players, 40 cards, no obligation to follow suit, one game point per round,
+// Four players, 40 unique cards, follow suit when possible, one game point per round,
 // first team to four game points wins the match.
 
 export const SUECA_SUITS = [
@@ -34,13 +34,18 @@ const randomize = array => {
 };
 
 export function createSuecaDeck() {
-  return SUECA_SUITS.flatMap(suit => SUECA_RANKS.map(rank => ({
+  const deck = SUECA_SUITS.flatMap(suit => SUECA_RANKS.map(rank => ({
     id: `${rank.id}-${suit.id}`,
     rank: rank.id,
     suit: suit.id,
     value: rank.value,
     strength: rank.strength
   })));
+  // A physical Sueca pack has exactly one copy of each rank/suit combination.
+  if (deck.length !== 40 || new Set(deck.map(card => card.id)).size !== 40) {
+    throw new Error("Invalid Sueca deck: expected 40 unique cards.");
+  }
+  return deck;
 }
 
 export function createSuecaState(previous = null) {
@@ -65,6 +70,14 @@ export function getSuecaCardLabel(card) {
   return { rank: rankById[card.rank].name, suit: suit.name, symbol: suit.symbol, color: suit.color, value: card.value };
 }
 
+export function getLegalSuecaCards(state, player) {
+  const hand = state?.hands?.[player] || [];
+  if (!state?.trick?.length) return [...hand];
+  const leadSuit = state.trick[0].card.suit;
+  const matchingSuit = hand.filter(card => card.suit === leadSuit);
+  return matchingSuit.length ? matchingSuit : [...hand];
+}
+
 export function getSuecaTrickWinner(trick, trunfo) {
   if (!trick?.length) return null;
   const leadSuit = trick[0].card.suit;
@@ -79,6 +92,7 @@ export function playSuecaCard(state, player, cardId) {
   const hand = state.hands[player];
   const cardIndex = hand.findIndex(card => card.id === cardId);
   if (cardIndex < 0) throw new Error("Esta carta não está na tua mão.");
+  if (!getLegalSuecaCards(state, player).some(card => card.id === cardId)) throw new Error("Tens de assistir ao naipe da primeira carta, se tiveres esse naipe.");
   const next = structuredClone(state);
   const [card] = next.hands[player].splice(cardIndex, 1);
   next.trick.push({ player, card });
@@ -110,7 +124,7 @@ export function playSuecaCard(state, player, cardId) {
 }
 
 export function chooseSuecaAiCard(state, player) {
-  const hand = state.hands[player];
+  const hand = getLegalSuecaCards(state, player);
   const leadSuit = state.trick[0]?.card.suit;
   const currentWinner = state.trick.length ? getSuecaTrickWinner(state.trick, state.trunfo) : null;
   const winningTeam = currentWinner === null ? null : currentWinner % 2;
@@ -141,6 +155,7 @@ export const suecaEngine = {
     if (!action || action.type !== "play_card") return { valid: false, reason: "Unknown action." };
     if (state.currentPlayer !== Number(playerId)) return { valid: false, reason: "Not this player's turn." };
     if (!state.hands[Number(playerId)]?.some(card => card.id === action.cardId)) return { valid: false, reason: "Card is not in this player's hand." };
+    if (!getLegalSuecaCards(state, Number(playerId)).some(card => card.id === action.cardId)) return { valid: false, reason: "Must follow the lead suit when possible." };
     return { valid: true };
   },
   applyAction(state, action, playerId) {
