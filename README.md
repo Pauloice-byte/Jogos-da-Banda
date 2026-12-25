@@ -197,3 +197,12 @@ The three computer opponents use a basic heuristic, not advanced competitive str
 - Player hand cards are larger, overlap while the hand is full, and progressively spread out as cards are played.
 - Added synthesized shuffle, deal and card-play sounds using the Web Audio API; sound begins after the player's interaction with the game.
 - No sound files or third-party libraries are required.
+
+
+### Sueca v2.5.0 rule and card corrections
+- Hearts and diamonds render red; clubs and spades render black.
+- Players must follow the led suit whenever they hold at least one card of that suit.
+- Legal cards are highlighted on the human player's turn; illegal cards are dimmed and cannot be selected.
+- AI card selection uses the same legal-card rule.
+- Deck construction validates exactly 40 unique rank/suit combinations.
+- Existing cards in the hand do not replay entrance animations after each move; only the newly played trick card animates.
