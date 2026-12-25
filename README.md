@@ -1,6 +1,6 @@
 # Jogos da Banda
 
-**Version 2.0.0 — mobile-first app redesign**
+**Version 2.2.0 — direct browser installation**
 
 The app shell now uses five persistent destinations (Home, Games, Play, Rewards and Profile), an app-style bottom navigation, a shared visual stage for every game, responsive touch-friendly controls, and a refreshed dark graphite / citrus palette. The supplied Supabase project URL and publishable key are present in the root `config.js`.
 
@@ -16,7 +16,7 @@ A modular, responsive web/PWA foundation for an Angolan games platform.
 - Modular game-engine registry and shared game-screen contract.
 - Local demo mode so the interface can be explored before Supabase is configured.
 - Supabase SQL schema, indexes, Row Level Security policies, helper functions and seed game catalogue.
-- PWA manifest, service worker and install metadata.
+- PWA manifest, early service-worker registration, and a persistent in-app Install action that invokes the browser-native installation prompt when the browser exposes it. Android/desktop fallback instructions are shown only when a native prompt is unavailable; iOS uses Safari Add to Home Screen instructions.
 - Vercel configuration and `.env.example`.
 
 ## Important scope and status
@@ -151,3 +151,22 @@ Then implement the rules as a pure engine with deterministic state transitions a
 ## 8. Supabase notes
 
 `supabase/schema.sql` creates the initial application tables and RLS policies. Run it in a new project. Review and adapt the policies before production. Re-running the script is designed to be safe for the objects it creates, but review any changes before applying future migrations.
+
+## Install Jogos da Banda on a phone
+
+The app now includes an **Install** action on the Home screen and under Profile → Install app. It uses the browser's native PWA install prompt when the browser makes that prompt available. If the browser does not expose a native prompt, the app shows the correct manual instructions.
+
+- **Android (Chrome):** open the deployed HTTPS site, tap Install in the app, and confirm. If no native prompt is available, use Chrome's ⋮ menu → Install app / Add to Home screen.
+- **iPhone/iPad (Safari):** open the deployed HTTPS site, tap Share → Add to Home Screen → Add. iOS does not expose the same JavaScript install prompt as Android, so the app displays these steps.
+- **Already installed:** the in-app install actions are hidden when the app is running in standalone mode.
+
+The PWA requires HTTPS (Vercel provides this), a valid web manifest, a registered service worker and the supplied PNG app icons. After deployment, open the site once online before installing.
+
+
+## 6. Install directly from the browser
+
+On supported Android browsers (including Chrome), open the deployed HTTPS site and tap **Instalar** in the app header, or use the install card on Home. When the browser has made the PWA install prompt available, this action opens the browser's native confirmation sheet. After accepting, the app is added to the device.
+
+The native prompt is controlled by the browser and is not available on every browser or on every first visit. The browser must accept the web app manifest and service worker as installable. If Chrome has not offered the native prompt yet, use Chrome's menu → **Install app** / **Add to Home screen**. On iPhone/iPad, use Safari → Share → **Add to Home Screen** because iOS does not expose the Android-style `beforeinstallprompt` event.
+
+For a fresh deployment, allow the service worker to install and activate, then reload the site once before testing installation. The site must be served over HTTPS (Vercel provides this automatically).
