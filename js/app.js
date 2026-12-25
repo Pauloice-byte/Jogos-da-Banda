@@ -13,6 +13,9 @@ let deferredInstallPrompt = null;
 let installPromptBusy = false;
 let suecaState = null;
 let suecaAiTimer = null;
+let suecaIsDealing = false;
+let suecaAudioContext = null;
+let suecaDealSoundTimer = null;
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const translations = {
@@ -78,20 +81,81 @@ function showGame(gameId) {
   $("game-feedback").textContent = "";
   showModal("game-modal");
 }
+function getSuecaAudio() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!suecaAudioContext) suecaAudioContext = new AudioContextClass();
+  if (suecaAudioContext.state === "suspended") suecaAudioContext.resume();
+  return suecaAudioContext;
+}
+
+function playSuecaSound(type = "play") {
+  const ctx = getSuecaAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const noise = (duration = .07, gain = .035, offset = 0, filterType = "highpass") => {
+    const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const amp = ctx.createGain();
+    source.buffer = buffer; filter.type = filterType; filter.frequency.value = 900;
+    amp.gain.setValueAtTime(.0001, now + offset);
+    amp.gain.exponentialRampToValueAtTime(gain, now + offset + .008);
+    amp.gain.exponentialRampToValueAtTime(.0001, now + offset + duration);
+    source.connect(filter); filter.connect(amp); amp.connect(ctx.destination);
+    source.start(now + offset);
+  };
+  const tone = (frequency, duration, gain, wave = "sine", offset = 0) => {
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(frequency, now + offset);
+    amp.gain.setValueAtTime(0.0001, now + offset);
+    amp.gain.exponentialRampToValueAtTime(gain, now + offset + 0.012);
+    amp.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
+    osc.connect(amp); amp.connect(ctx.destination);
+    osc.start(now + offset); osc.stop(now + offset + duration + 0.02);
+  };
+  if (type === "shuffle") {
+    for (let i = 0; i < 8; i++) noise(.085, .025, i * .09, "highpass");
+    tone(310, .11, .018, "triangle", .12);
+  } else if (type === "deal") {
+    noise(.045, .045, 0, "highpass");
+    tone(560, .045, .018, "triangle", .012);
+  } else {
+    noise(.055, .05, 0, "highpass");
+    tone(235, .07, .025, "triangle", .005);
+  }
+}
+
 function startSueca(newMatch = false, nextRound = false) {
   if (suecaAiTimer) window.clearTimeout(suecaAiTimer);
   if (newMatch || !suecaState || suecaState.phase === "match_end") suecaState = createSuecaState(null);
   else if (nextRound && suecaState.phase === "round_end") suecaState = createSuecaState(suecaState);
+  suecaIsDealing = true;
   hideModal("game-modal");
   renderSueca();
   showModal("sueca-modal");
-  runSuecaAi();
+  playSuecaSound("shuffle");
+  if (suecaDealSoundTimer) window.clearInterval(suecaDealSoundTimer);
+  window.setTimeout(() => { playSuecaSound("deal"); suecaDealSoundTimer = window.setInterval(() => playSuecaSound("deal"), 205); }, 720);
+  window.setTimeout(() => {
+    if (suecaDealSoundTimer) window.clearInterval(suecaDealSoundTimer);
+    suecaDealSoundTimer = null;
+    suecaIsDealing = false;
+    renderSueca();
+    runSuecaAi();
+  }, 2750);
 }
 
-function suecaCardMarkup(card, playable = false) {
+function suecaCardMarkup(card, playable = false, extraClass = "") {
   const label = getSuecaCardLabel(card);
   const color = label.color === "red" ? "red" : "black";
-  return `<button class="sueca-card ${color} ${playable ? "is-playable" : ""}" ${playable ? `data-sueca-card="${card.id}"` : "disabled"} aria-label="${label.rank} de ${label.suit}"><span class="card-corner"><b>${label.rank}</b><i>${label.symbol}</i></span><span class="card-center">${label.symbol}</span><span class="card-corner card-corner-bottom"><b>${label.rank}</b><i>${label.symbol}</i></span></button>`;
+  const face = ({ As: "A", Rei: "K", Jota: "J", Dama: "Q" })[label.rank] || label.rank;
+  return `<button class="sueca-card ${color} ${playable ? "is-playable" : ""} ${extraClass}" ${playable ? `data-sueca-card="${card.id}"` : "disabled"} aria-label="${face} ${label.suit}"><span class="card-corner"><b>${face}</b><i>${label.symbol}</i></span><span class="card-center">${label.symbol}</span><span class="card-corner card-corner-bottom"><b>${face}</b><i>${label.symbol}</i></span></button>`;
 }
 
 function suecaPlayerName(index) {
@@ -107,7 +171,7 @@ function renderSueca() {
   const turnText = s.phase === "playing" ? (s.currentPlayer === 0 ? (state.language === "pt" ? "É a tua vez de jogar" : "Your turn to play") : `${suecaPlayerName(s.currentPlayer)} ${(state.language === "pt" ? "está a jogar" : "is playing")}`) : "";
   const visibleTrick = s.trick.length ? s.trick : (s.lastTrick?.plays || []);
   const trickCards = visibleTrick.map(play => `<div class="trick-play trick-seat-${play.player}">${suecaCardMarkup(play.card)}<small>${suecaPlayerName(play.player)}</small></div>`).join("");
-  const seats = [1, 2, 3].map(player => `<div class="sueca-player player-${player} ${s.currentPlayer === player && s.phase === "playing" ? "is-turn" : ""}"><span class="player-avatar">${player === 2 ? "✦" : suecaPlayerName(player).slice(0,1)}</span><span><b>${suecaPlayerName(player)}</b><small>${player === 2 ? (state.language === "pt" ? "A tua equipa" : "Your team") : (state.language === "pt" ? "Adversário" : "Opponent")}</small></span>${s.dealer === player ? '<i class="dealer-chip">D</i>' : ""}<span class="back-cards">▰▰▰</span></div>`).join("");
+  const seats = [1, 2, 3].map(player => `<div class="sueca-player player-${player} ${s.currentPlayer === player && s.phase === "playing" ? "is-turn" : ""}"><span class="player-avatar">${player === 2 ? "✦" : suecaPlayerName(player).slice(0,1)}</span><span class="player-copy"><b>${suecaPlayerName(player)}</b><small>${player === 2 ? (state.language === "pt" ? "A tua equipa" : "Your team") : (state.language === "pt" ? "Adversário" : "Opponent")}</small></span>${s.dealer === player ? '<i class="dealer-chip">D</i>' : ""}<span class="back-cards" aria-label="10 cartas">${Array.from({length:s.hands[player].length},()=>'<i></i>').join("")}</span></div>`).join("");
   const hand = [...s.hands[0]].sort((a,b) => ["copas","ouros","paus","espadas"].indexOf(a.suit)-["copas","ouros","paus","espadas"].indexOf(b.suit) || a.strength-b.strength);
   const points = s.cardPoints;
   const gamePoints = s.gamePoints;
@@ -116,12 +180,14 @@ function renderSueca() {
     ? `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "FIM DA RONDA" : "ROUND COMPLETE"}</span><h3>${s.roundWinner === null ? (state.language === "pt" ? "Empate!" : "It's a draw!") : `${state.language === "pt" ? "Ronda ganha por" : "Round won by"} ${s.roundWinner === 0 ? (state.language === "pt" ? "a tua equipa" : "your team") : (state.language === "pt" ? "os adversários" : "the opponents")}`}</h3><p>${state.language === "pt" ? "Pontos das cartas" : "Card points"}: <b>${points[0]} – ${points[1]}</b></p><button class="primary-button" id="sueca-next-round">${state.language === "pt" ? "Próxima ronda" : "Next round"} <b>→</b></button></div>`
     : s.phase === "match_end"
       ? `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "PARTIDA TERMINADA" : "MATCH COMPLETE"}</span><h3>${s.matchWinner === 0 ? (state.language === "pt" ? "Vitória! A tua equipa venceu." : "Victory! Your team wins.") : (state.language === "pt" ? "A outra equipa venceu." : "The other team wins.")}</h3><p>${state.language === "pt" ? "Resultado final" : "Final score"}: <b>${gamePoints[0]} – ${gamePoints[1]}</b></p><button class="primary-button" id="sueca-new-match">${state.language === "pt" ? "Nova partida" : "New match"} <b>↻</b></button></div>` : "";
+  const dealCards = suecaIsDealing ? `<div class="sueca-deal-overlay" aria-label="A baralhar e distribuir as cartas"><div class="deal-deck"><i></i><i></i><i></i><b>♠</b></div>${Array.from({length:40},(_,i)=>`<i class="deal-fly-card deal-to-${i%4}" style="--deal-index:${i}"></i>`).join("")}<strong>${state.language === "pt" ? "A distribuir cartas…" : "Dealing cards…"}</strong></div>` : "";
 
+  const fanOverlap = Math.min(44, (window.innerWidth <= 700 ? 36 : 44) * hand.length / 10);
   $("sueca-game-ui").innerHTML = `
     <div class="sueca-scorebar"><div><small>${state.language === "pt" ? "A TUA EQUIPA" : "YOUR TEAM"}</small><b>${gamePoints[0]} <i>/ 4</i></b><em>${points[0]} ${state.language === "pt" ? "pontos" : "points"}</em></div><div class="score-divider">VS</div><div><small>${state.language === "pt" ? "ADVERSÁRIOS" : "OPPONENTS"}</small><b>${gamePoints[1]} <i>/ 4</i></b><em>${points[1]} ${state.language === "pt" ? "pontos" : "points"}</em></div></div>
-    <div class="sueca-table-wrap"><div class="sueca-table"><div class="sueca-table-felt"></div><div class="sueca-trunfo"><small>TRUNFO</small>${suecaCardMarkup(s.trunfoCard)}<b>${suit} ${suitName}</b></div>${seats}<div class="sueca-trick">${trickCards || `<span class="trick-empty">${state.language === "pt" ? "As cartas jogadas aparecem aqui" : "Played cards appear here"}</span>`}</div><div class="sueca-turn">${isOver ? (state.language === "pt" ? "Ronda concluída" : "Round complete") : turnText}</div></div></div>
+    <div class="sueca-table-wrap"><div class="sueca-table"><div class="sueca-table-felt"></div><div class="sueca-trunfo"><small>TRUNFO</small>${suecaCardMarkup(s.trunfoCard)}<b>${suit} ${suitName}</b></div>${seats}<div class="sueca-trick">${trickCards || `<span class="trick-empty">${state.language === "pt" ? "As cartas jogadas aparecem aqui" : "Played cards appear here"}</span>`}</div><div class="sueca-turn">${isOver ? (state.language === "pt" ? "Ronda concluída" : "Round complete") : turnText}</div>${dealCards}</div></div>
     <div class="sueca-hand-head"><b>${state.language === "pt" ? "As tuas cartas" : "Your hand"}</b><small>${hand.length} ${state.language === "pt" ? "cartas" : "cards"}</small></div>
-    <div class="sueca-hand ${s.currentPlayer === 0 && !isOver ? "can-play" : ""}">${hand.map(card => suecaCardMarkup(card, s.currentPlayer === 0 && !isOver)).join("")}</div>
+    <div class="sueca-hand ${s.currentPlayer === 0 && !isOver && !suecaIsDealing ? "can-play" : ""} ${suecaIsDealing ? "is-dealing" : ""}" style="--hand-count:${hand.length};--fan-overlap:${fanOverlap}px">${hand.map((card,index) => suecaCardMarkup(card, s.currentPlayer === 0 && !isOver && !suecaIsDealing, `hand-card-${index}`).replace("class=\"sueca-card", `style=\"--hand-index:${index}\" class=\"sueca-card`)).join("")}</div>
     ${summary || `<div class="sueca-footnote">${state.language === "pt" ? "Podes jogar qualquer carta. O trunfo vence os outros naipes." : "You may play any card. Trumps beat the other suits."}</div>`}
   `;
   $("sueca-game-ui").querySelectorAll("[data-sueca-card]").forEach(button => button.addEventListener("click", () => playHumanSuecaCard(button.dataset.suecaCard)));
@@ -130,8 +196,9 @@ function renderSueca() {
 }
 
 function playHumanSuecaCard(cardId) {
-  if (!suecaState || suecaState.currentPlayer !== 0 || suecaState.phase !== "playing") return;
+  if (!suecaState || suecaState.currentPlayer !== 0 || suecaState.phase !== "playing" || suecaIsDealing) return;
   try {
+    playSuecaSound("play");
     suecaState = playSuecaCard(suecaState, 0, cardId);
     renderSueca();
     runSuecaAi();
@@ -139,16 +206,17 @@ function playHumanSuecaCard(cardId) {
 }
 
 function runSuecaAi() {
-  if (!suecaState || suecaState.phase !== "playing" || suecaState.currentPlayer === 0) return;
+  if (!suecaState || suecaState.phase !== "playing" || suecaState.currentPlayer === 0 || suecaIsDealing) return;
   if (suecaAiTimer) window.clearTimeout(suecaAiTimer);
   suecaAiTimer = window.setTimeout(() => {
     if (!suecaState || suecaState.phase !== "playing" || suecaState.currentPlayer === 0) return;
     const player = suecaState.currentPlayer;
     const cardId = chooseSuecaAiCard(suecaState, player);
+    playSuecaSound("play");
     suecaState = playSuecaCard(suecaState, player, cardId);
     renderSueca();
     runSuecaAi();
-  }, 650);
+  }, 2000);
 }
 
 async function handleAuthSubmit(event) {
