@@ -3,6 +3,7 @@ import { applyTranslations } from "./i18n.js";
 import { signIn, signUp, signOut, loadProfile, onAuthChange, getCurrentUser } from "./auth.js";
 import { isSupabaseReady } from "./supabase-client.js";
 import { games, getGame } from "./games/registry.js";
+import { createSuecaState, playSuecaCard, chooseSuecaAiCard, getSuecaCardLabel } from "./games/engines/sueca.js";
 import { showModal, hideModal, bindModalClose } from "./ui/navigation.js";
 import { toast } from "./ui/notifications.js";
 
@@ -10,6 +11,8 @@ const $ = id => document.getElementById(id);
 const languageButton = $("language-toggle");
 let deferredInstallPrompt = null;
 let installPromptBusy = false;
+let suecaState = null;
+let suecaAiTimer = null;
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const translations = {
@@ -23,6 +26,12 @@ function renderLanguage() {
   applyTranslations(state.language);
   languageButton.textContent = state.language === "pt" ? "EN" : "PT";
   $("profile-language-value").textContent = t("language");
+  const suecaStatus = state.language === "pt" ? "JOGÁVEL" : "PLAYABLE";
+  const suecaCatalogStatus = state.language === "pt" ? "JOGÁVEL AGORA" : "PLAY NOW";
+  const rowStatus = document.querySelector('[data-game="sueca"] .game-state');
+  const catalogStatus = document.querySelector('[data-game="sueca"] .catalog-meta em');
+  if (rowStatus) rowStatus.textContent = suecaStatus;
+  if (catalogStatus) catalogStatus.textContent = suecaCatalogStatus;
 }
 function renderAuth() {
   const user = state.user;
@@ -59,6 +68,7 @@ function openAuth(mode = "login") {
 function showGame(gameId) {
   const game = getGame(gameId);
   if (!game) return;
+  if (gameId === "sueca") { state.selectedGame = game; startSueca(); return; }
   state.selectedGame = game;
   const index = games.indexOf(game) + 1;
   $("game-modal-kicker").textContent = `${state.language === "pt" ? "JOGO" : "GAME"} / ${String(index).padStart(2, "0")}`;
@@ -68,6 +78,79 @@ function showGame(gameId) {
   $("game-feedback").textContent = "";
   showModal("game-modal");
 }
+function startSueca(newMatch = false, nextRound = false) {
+  if (suecaAiTimer) window.clearTimeout(suecaAiTimer);
+  if (newMatch || !suecaState || suecaState.phase === "match_end") suecaState = createSuecaState(null);
+  else if (nextRound && suecaState.phase === "round_end") suecaState = createSuecaState(suecaState);
+  hideModal("game-modal");
+  renderSueca();
+  showModal("sueca-modal");
+  runSuecaAi();
+}
+
+function suecaCardMarkup(card, playable = false) {
+  const label = getSuecaCardLabel(card);
+  const color = label.color === "red" ? "red" : "black";
+  return `<button class="sueca-card ${color} ${playable ? "is-playable" : ""}" ${playable ? `data-sueca-card="${card.id}"` : "disabled"} aria-label="${label.rank} de ${label.suit}"><span class="card-corner"><b>${label.rank}</b><i>${label.symbol}</i></span><span class="card-center">${label.symbol}</span><span class="card-corner card-corner-bottom"><b>${label.rank}</b><i>${label.symbol}</i></span></button>`;
+}
+
+function suecaPlayerName(index) {
+  const names = state.language === "pt" ? ["Tu", "Rita", "Parceiro", "Mário"] : ["You", "Rita", "Partner", "Mario"];
+  return names[index];
+}
+
+function renderSueca() {
+  if (!suecaState) return;
+  const s = suecaState;
+  const suit = { copas: "♥", ouros: "♦", paus: "♣", espadas: "♠" }[s.trunfo];
+  const suitName = { copas: "Copas", ouros: "Ouros", paus: "Paus", espadas: "Espadas" }[s.trunfo];
+  const turnText = s.phase === "playing" ? (s.currentPlayer === 0 ? (state.language === "pt" ? "É a tua vez de jogar" : "Your turn to play") : `${suecaPlayerName(s.currentPlayer)} ${(state.language === "pt" ? "está a jogar" : "is playing")}`) : "";
+  const visibleTrick = s.trick.length ? s.trick : (s.lastTrick?.plays || []);
+  const trickCards = visibleTrick.map(play => `<div class="trick-play trick-seat-${play.player}">${suecaCardMarkup(play.card)}<small>${suecaPlayerName(play.player)}</small></div>`).join("");
+  const seats = [1, 2, 3].map(player => `<div class="sueca-player player-${player} ${s.currentPlayer === player && s.phase === "playing" ? "is-turn" : ""}"><span class="player-avatar">${player === 2 ? "✦" : suecaPlayerName(player).slice(0,1)}</span><span><b>${suecaPlayerName(player)}</b><small>${player === 2 ? (state.language === "pt" ? "A tua equipa" : "Your team") : (state.language === "pt" ? "Adversário" : "Opponent")}</small></span>${s.dealer === player ? '<i class="dealer-chip">D</i>' : ""}<span class="back-cards">▰▰▰</span></div>`).join("");
+  const hand = [...s.hands[0]].sort((a,b) => ["copas","ouros","paus","espadas"].indexOf(a.suit)-["copas","ouros","paus","espadas"].indexOf(b.suit) || a.strength-b.strength);
+  const points = s.cardPoints;
+  const gamePoints = s.gamePoints;
+  const isOver = s.phase !== "playing";
+  const summary = s.phase === "round_end"
+    ? `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "FIM DA RONDA" : "ROUND COMPLETE"}</span><h3>${s.roundWinner === null ? (state.language === "pt" ? "Empate!" : "It's a draw!") : `${state.language === "pt" ? "Ronda ganha por" : "Round won by"} ${s.roundWinner === 0 ? (state.language === "pt" ? "a tua equipa" : "your team") : (state.language === "pt" ? "os adversários" : "the opponents")}`}</h3><p>${state.language === "pt" ? "Pontos das cartas" : "Card points"}: <b>${points[0]} – ${points[1]}</b></p><button class="primary-button" id="sueca-next-round">${state.language === "pt" ? "Próxima ronda" : "Next round"} <b>→</b></button></div>`
+    : s.phase === "match_end"
+      ? `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "PARTIDA TERMINADA" : "MATCH COMPLETE"}</span><h3>${s.matchWinner === 0 ? (state.language === "pt" ? "Vitória! A tua equipa venceu." : "Victory! Your team wins.") : (state.language === "pt" ? "A outra equipa venceu." : "The other team wins.")}</h3><p>${state.language === "pt" ? "Resultado final" : "Final score"}: <b>${gamePoints[0]} – ${gamePoints[1]}</b></p><button class="primary-button" id="sueca-new-match">${state.language === "pt" ? "Nova partida" : "New match"} <b>↻</b></button></div>` : "";
+
+  $("sueca-game-ui").innerHTML = `
+    <div class="sueca-scorebar"><div><small>${state.language === "pt" ? "A TUA EQUIPA" : "YOUR TEAM"}</small><b>${gamePoints[0]} <i>/ 4</i></b><em>${points[0]} ${state.language === "pt" ? "pontos" : "points"}</em></div><div class="score-divider">VS</div><div><small>${state.language === "pt" ? "ADVERSÁRIOS" : "OPPONENTS"}</small><b>${gamePoints[1]} <i>/ 4</i></b><em>${points[1]} ${state.language === "pt" ? "pontos" : "points"}</em></div></div>
+    <div class="sueca-table-wrap"><div class="sueca-table"><div class="sueca-table-felt"></div><div class="sueca-trunfo"><small>TRUNFO</small>${suecaCardMarkup(s.trunfoCard)}<b>${suit} ${suitName}</b></div>${seats}<div class="sueca-trick">${trickCards || `<span class="trick-empty">${state.language === "pt" ? "As cartas jogadas aparecem aqui" : "Played cards appear here"}</span>`}</div><div class="sueca-turn">${isOver ? (state.language === "pt" ? "Ronda concluída" : "Round complete") : turnText}</div></div></div>
+    <div class="sueca-hand-head"><b>${state.language === "pt" ? "As tuas cartas" : "Your hand"}</b><small>${hand.length} ${state.language === "pt" ? "cartas" : "cards"}</small></div>
+    <div class="sueca-hand ${s.currentPlayer === 0 && !isOver ? "can-play" : ""}">${hand.map(card => suecaCardMarkup(card, s.currentPlayer === 0 && !isOver)).join("")}</div>
+    ${summary || `<div class="sueca-footnote">${state.language === "pt" ? "Podes jogar qualquer carta. O trunfo vence os outros naipes." : "You may play any card. Trumps beat the other suits."}</div>`}
+  `;
+  $("sueca-game-ui").querySelectorAll("[data-sueca-card]").forEach(button => button.addEventListener("click", () => playHumanSuecaCard(button.dataset.suecaCard)));
+  $("sueca-next-round")?.addEventListener("click", () => startSueca(false, true));
+  $("sueca-new-match")?.addEventListener("click", () => startSueca(true));
+}
+
+function playHumanSuecaCard(cardId) {
+  if (!suecaState || suecaState.currentPlayer !== 0 || suecaState.phase !== "playing") return;
+  try {
+    suecaState = playSuecaCard(suecaState, 0, cardId);
+    renderSueca();
+    runSuecaAi();
+  } catch (error) { toast(error.message); }
+}
+
+function runSuecaAi() {
+  if (!suecaState || suecaState.phase !== "playing" || suecaState.currentPlayer === 0) return;
+  if (suecaAiTimer) window.clearTimeout(suecaAiTimer);
+  suecaAiTimer = window.setTimeout(() => {
+    if (!suecaState || suecaState.phase !== "playing" || suecaState.currentPlayer === 0) return;
+    const player = suecaState.currentPlayer;
+    const cardId = chooseSuecaAiCard(suecaState, player);
+    suecaState = playSuecaCard(suecaState, player, cardId);
+    renderSueca();
+    runSuecaAi();
+  }, 650);
+}
+
 async function handleAuthSubmit(event) {
   event.preventDefault();
   const button = $("auth-submit");
