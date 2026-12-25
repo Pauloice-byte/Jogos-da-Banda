@@ -1,0 +1,19 @@
+{
+  "name": "Jogos da Banda",
+  "short_name": "Jogos da Banda",
+  "description": "Jogos tradicionais e competição entre amigos.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08131d",
+  "theme_color": "#08131d",
+  "lang": "pt-AO",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

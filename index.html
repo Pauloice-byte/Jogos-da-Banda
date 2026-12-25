@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08131d">
+  <meta name="description" content="Jogos da Banda — jogos tradicionais, amigos e competição.">
+  <title>Jogos da Banda</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/config.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Jogos da Banda início">
+      <span class="brand-mark">JB</span><span>JOGOS <b>DA BANDA</b></span>
+    </a>
+    <nav class="topnav">
+      <a href="#jogos" data-i18n="navGames">Jogos</a>
+      <a href="#premium" data-i18n="navPremium">Premium</a>
+      <a href="#sobre" data-i18n="navAbout">Sobre</a>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" id="language-toggle" aria-label="Change language">EN</button>
+      <button class="btn btn-quiet" id="login-open" data-i18n="login">Entrar</button>
+      <button class="btn btn-primary" id="signup-open" data-i18n="createAccount">Criar conta</button>
+      <button class="avatar hidden" id="profile-button" aria-label="Profile">U</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span><span data-i18n="heroEyebrow">A tradição encontra o digital</span></div>
+        <h1 data-i18n="heroTitle">A tua banda.<br><em>Os teus jogos.</em></h1>
+        <p data-i18n="heroText">Reúne os amigos, escolhe o teu jogo e mostra quem domina a mesa. Os jogos que conhecemos, numa nova experiência.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-large" href="#jogos" data-i18n="exploreGames">Explorar jogos <span>↗</span></a>
+          <button class="btn btn-outline btn-large" id="hero-account" data-i18n="playNow">Começar agora</button>
+        </div>
+        <div class="hero-proof"><div class="proof-avatars"><i>N</i><i>S</i><i>P</i><i>D</i></div><span data-i18n="heroFoot">Quatro jogos. Uma só comunidade.</span></div>
+      </div>
+      <div class="hero-art" aria-label="Decorative game tiles">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="game-tile tile-nante"><span class="tile-symbol">✣</span><small>NANTE</small></div>
+        <div class="game-tile tile-sueca"><span class="tile-symbol">♠</span><small>SUECA</small></div>
+        <div class="game-tile tile-pesca"><span class="tile-symbol">♣</span><small>PESCA</small></div>
+        <div class="game-tile tile-dama"><span class="tile-symbol">◉</span><small>DAMA</small></div>
+        <div class="hero-center"><span>JB</span><small>JOGOS<br>DA BANDA</small></div>
+      </div>
+    </section>
+
+    <section class="section games-section" id="jogos">
+      <div class="section-heading">
+        <div><div class="eyebrow">01 / <span data-i18n="collection">A colecção</span></div><h2 data-i18n="chooseGame">Escolhe o teu jogo.</h2><p data-i18n="gamesIntro">Quatro clássicos para começar. Mais jogos a caminho.</p></div>
+        <span class="section-count">04 <small>JOGOS</small></span>
+      </div>
+      <div class="games-grid" id="games-grid">
+        <article class="game-card card-nante"><div class="card-art"><span class="card-icon">✣</span><span class="card-tag">ESTRATÉGIA</span><span class="card-index">01</span></div><div class="card-body"><div><h3>Nante</h3><p data-i18n="nanteDesc">Estratégia, sorte e tradição.</p></div><span class="status-pill" data-i18n="rulesPending">Regras em validação</span><button class="card-link" data-game="nante"><span data-i18n="viewGame">Ver jogo</span> ↗</button></div></article>
+        <article class="game-card card-sueca"><div class="card-art"><span class="card-icon">♠</span><span class="card-tag">CARTAS</span><span class="card-index">02</span></div><div class="card-body"><div><h3>Sueca</h3><p data-i18n="suecaDesc">Quatro jogadores. Uma equipa vencedora.</p></div><span class="status-pill" data-i18n="rulesPending">Regras em validação</span><button class="card-link" data-game="sueca"><span data-i18n="viewGame">Ver jogo</span> ↗</button></div></article>
+        <article class="game-card card-pesca"><div class="card-art"><span class="card-icon">♣</span><span class="card-tag">CARTAS</span><span class="card-index">03</span></div><div class="card-body"><div><h3>Pesca</h3><p data-i18n="pescaDesc">Um clássico de cartas com regras locais.</p></div><span class="status-pill" data-i18n="rulesPending">Regras em validação</span><button class="card-link" data-game="pesca"><span data-i18n="viewGame">Ver jogo</span> ↗</button></div></article>
+        <article class="game-card card-dama"><div class="card-art"><span class="card-icon">◉</span><span class="card-tag">TABULEIRO</span><span class="card-index">04</span></div><div class="card-body"><div><h3>Dama</h3><p data-i18n="damaDesc">Planeia os movimentos. Domina o tabuleiro.</p></div><span class="status-pill" data-i18n="rulesPending">Regras em validação</span><button class="card-link" data-game="dama"><span data-i18n="viewGame">Ver jogo</span> ↗</button></div></article>
+      </div>
+    </section>
+
+    <section class="membership" id="premium">
+      <div class="membership-copy"><div class="eyebrow">02 / PREMIUM</div><h2 data-i18n="premiumTitle">A experiência<br><em>sem limites.</em></h2><p data-i18n="premiumText">Mais possibilidades, mais partidas e acesso completo à colecção.</p><ul><li data-i18n="premiumFeature1">Acesso a todos os jogos</li><li data-i18n="premiumFeature2">Experiência sem limite de partidas</li><li data-i18n="premiumFeature3">Funcionalidades premium quando disponíveis</li></ul></div>
+      <div class="price-panel"><span class="price-label" data-i18n="monthlyPlan">PLANO MENSAL</span><div class="price">1.000 <small>Kz</small></div><span class="price-period" data-i18n="perMonth">por mês</span><button class="btn btn-primary btn-large" id="premium-cta" data-i18n="joinPremium">Quero ser Premium ↗</button><p data-i18n="paymentLater">Pagamentos serão disponibilizados após integração e validação do fornecedor.</p></div>
+    </section>
+
+    <section class="community" id="sobre"><div><div class="eyebrow">03 / <span data-i18n="ourVision">A nossa visão</span></div><h2 data-i18n="communityTitle">A jogar, estamos<br>mais perto.</h2></div><p data-i18n="communityText">Jogos da Banda nasce para aproximar pessoas através dos jogos que fazem parte da nossa cultura. Estamos a construir uma casa digital para jogar, aprender e competir de forma segura.</p></section>
+  </main>
+
+  <footer><a class="brand" href="#"><span class="brand-mark">JB</span><span>JOGOS <b>DA BANDA</b></span></a><span>© <span id="year"></span> Jogos da Banda</span><span data-i18n="footerNote">Feito para jogar em comunidade.</span></footer>
+
+  <div class="modal-backdrop hidden" id="auth-modal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <button class="modal-close" data-close="auth-modal" aria-label="Close">×</button>
+      <div class="brand-mark modal-mark">JB</div><div class="eyebrow">JOGOS DA BANDA</div><h2 id="auth-title">Bem-vindo de volta.</h2><p id="auth-subtitle">Entra na tua conta para continuares a jogar.</p>
+      <form id="auth-form"><label for="auth-email" data-i18n="email">Email</label><input id="auth-email" type="email" autocomplete="email" required placeholder="nome@email.com"><label for="auth-password" data-i18n="password">Palavra-passe</label><input id="auth-password" type="password" minlength="8" autocomplete="current-password" required placeholder="••••••••"><label id="name-label" class="hidden" for="auth-name" data-i18n="displayName">Nome de jogador</label><input id="auth-name" class="hidden" type="text" maxlength="40" autocomplete="nickname"><button class="btn btn-primary btn-large full-width" id="auth-submit" type="submit">Entrar</button></form>
+      <button class="text-button" id="auth-switch">Ainda não tens conta? Criar conta</button><div class="modal-foot" id="auth-feedback" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop hidden" id="game-modal">
+    <section class="modal game-modal" role="dialog" aria-modal="true" aria-labelledby="game-modal-title">
+      <button class="modal-close" data-close="game-modal" aria-label="Close">×</button>
+      <div class="eyebrow" id="game-modal-kicker">JOGO / 01</div><h2 id="game-modal-title">Nante</h2><p id="game-modal-description"></p>
+      <div class="game-placeholder"><span id="game-modal-symbol">✣</span><strong data-i18n="gameEnginePending">Motor do jogo em preparação</strong><small data-i18n="gameRulesNotice">As regras locais serão confirmadas antes de activar partidas.</small></div>
+      <div class="game-modal-actions"><button class="btn btn-outline" data-close="game-modal" data-i18n="close">Fechar</button><button class="btn btn-primary" id="notify-game" data-i18n="notifyMe">Avisar quando estiver pronto</button></div>
+      <div class="modal-foot" id="game-feedback" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
