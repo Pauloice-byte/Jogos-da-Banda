@@ -1,6 +1,6 @@
 # Jogos da Banda
 
-**Version 2.3.0 — Sueca playable release**
+**Version 2.4.0 — Sueca full-screen visual and interaction upgrade**
 
 The app shell now uses five persistent destinations (Home, Games, Play, Rewards and Profile), an app-style bottom navigation, a shared visual stage for every game, responsive touch-friendly controls, and a refreshed dark graphite / citrus palette. The supplied Supabase project URL and publishable key are present in the root `config.js`.
 
@@ -172,7 +172,7 @@ The native prompt is controlled by the browser and is not available on every bro
 For a fresh deployment, allow the service worker to install and activate, then reload the site once before testing installation. The site must be served over HTTPS (Vercel provides this automatically).
 
 
-## Sueca rules implemented (v2.3.0)
+## Sueca rules implemented (v2.4.0)
 
 - Four seats: the human player and their opposite-seat partner form one team; the other two seats form the opposing team.
 - 40 cards: 2–7, Dama, Jota, Rei and As in Copas, Ouros, Paus and Espadas.
@@ -185,3 +185,15 @@ For a fresh deployment, allow the service worker to install and activate, then r
 - The first team to four game points wins. The dealer rotates each round.
 
 The three computer opponents use a basic heuristic, not advanced competitive strategy. This implementation is single-device only and does not yet synchronise online matches.
+
+
+## Sueca visual and interaction upgrade (v2.4.0)
+
+- Rebuilt the Sueca table as a full-screen, touch-first experience.
+- Standard playing-card face notation is used on the cards: A, K, Q, J and number cards.
+- Player seats follow clockwise order around the table (bottom, left, top, right).
+- Initial deal now shows a shuffle animation followed by a 40-card animated dealing sequence.
+- Computer opponents wait approximately two seconds between moves.
+- Player hand cards are larger, overlap while the hand is full, and progressively spread out as cards are played.
+- Added synthesized shuffle, deal and card-play sounds using the Web Audio API; sound begins after the player's interaction with the game.
+- No sound files or third-party libraries are required.
