@@ -1,6 +1,6 @@
 # Jogos da Banda
 
-**Version 2.2.0 — direct browser installation**
+**Version 2.3.0 — Sueca playable release**
 
 The app shell now uses five persistent destinations (Home, Games, Play, Rewards and Profile), an app-style bottom navigation, a shared visual stage for every game, responsive touch-friendly controls, and a refreshed dark graphite / citrus palette. The supplied Supabase project URL and publishable key are present in the root `config.js`.
 
@@ -21,7 +21,7 @@ A modular, responsive web/PWA foundation for an Angolan games platform.
 
 ## Important scope and status
 
-This is a deployable **project foundation**, not a completed commercial gaming service. The exact rules for Nante, Sueca, Pesca and Dama have not yet been confirmed. Therefore, the four game modules are explicit integration points and the UI marks games as being prepared; no unverified rules or scoring have been invented.
+This release includes a playable local single-player Sueca table against three computer-controlled opponents. Nante, Pesca and Dama remain in preparation. Sueca uses the rules confirmed by the project owner: 40 cards, four players in two fixed partnerships, the dealer’s bottom card reveals the trunfo, the dealer’s right-hand player leads, any card may be played, one game point per round won, and the first team to four game points wins. The browser game is a local prototype; online multiplayer, server-authoritative validation, matchmaking, persistent match history and stronger strategic AI are not included yet.
 
 The initial version does not implement cash wagering, deposits, withdrawals, a redeemable wallet, or real-money prizes. Do not enable those features without qualified Angolan legal advice, all required licences/approvals, and written payment-provider approval. Premium payments are also not connected to a provider in this starter.
 
@@ -170,3 +170,18 @@ On supported Android browsers (including Chrome), open the deployed HTTPS site a
 The native prompt is controlled by the browser and is not available on every browser or on every first visit. The browser must accept the web app manifest and service worker as installable. If Chrome has not offered the native prompt yet, use Chrome's menu → **Install app** / **Add to Home screen**. On iPhone/iPad, use Safari → Share → **Add to Home Screen** because iOS does not expose the Android-style `beforeinstallprompt` event.
 
 For a fresh deployment, allow the service worker to install and activate, then reload the site once before testing installation. The site must be served over HTTPS (Vercel provides this automatically).
+
+
+## Sueca rules implemented (v2.3.0)
+
+- Four seats: the human player and their opposite-seat partner form one team; the other two seats form the opposing team.
+- 40 cards: 2–7, Dama, Jota, Rei and As in Copas, Ouros, Paus and Espadas.
+- Card points: As 11, 7 10, Rei 4, Jota 3, Dama 2; all other cards 0 (120 total).
+- Card strength: As, 7, Rei, Jota, Dama, 6, 5, 4, 3, 2.
+- The last/bottom card in the dealer’s hand is revealed as the trunfo indicator and remains in the dealer’s hand.
+- The player to the dealer’s right leads. Players may play any card; no follow-suit obligation.
+- The highest trunfo wins; if no trunfo is played, the highest card of the led suit wins.
+- Ten tricks per round. The team with more than 60 card points wins one game point; a 60–60 draw awards no game point.
+- The first team to four game points wins. The dealer rotates each round.
+
+The three computer opponents use a basic heuristic, not advanced competitive strategy. This implementation is single-device only and does not yet synchronise online matches.
