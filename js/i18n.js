@@ -16,7 +16,7 @@ export const translations = {
   communityText:"Jogos da Banda nasce para aproximar pessoas através dos jogos que fazem parte da nossa cultura. Estamos a construir uma casa digital para jogar, aprender e competir de forma segura.",
   footerNote:"Feito para jogar em comunidade.",email:"Email",password:"Palavra-passe",displayName:"Nome de jogador",
   gameEnginePending:"Motor do jogo em preparação",gameRulesNotice:"As regras locais serão confirmadas antes de activar partidas.",
-  close:"Fechar",notifyMe:"Avisar quando estiver pronto"
+  close:"Fechar",notifyMe:"Avisar quando estiver pronto",homeGreeting:"A TUA PAUSA COMEÇA AQUI",homeSubtitle:"O que vamos jogar hoje?",featureTitle:"A diversão<br>é da nossa banda.",featureText:"Clássicos, amigos e bons momentos. Tudo num só lugar.",discoverGames:"Descobrir jogos",curatedForYou:"ESCOLHIDOS PARA TI",popularGames:"Jogos em destaque",seeAll:"Ver todos",premiumStripTitle:"Mais jogo. Mais momentos.",premiumStripText:"Descobre a experiência completa por 1.000 Kz/mês.",allGamesTitle:"Os teus jogos.",allGamesText:"Escolhe um clássico e prepara a mesa.",playTitle:"Vamos jogar?",playText:"Encontra a tua próxima partida.",playComingTitle:"Estamos a preparar a mesa.",playComingText:"Os modos de jogo e as partidas online serão activados assim que os motores e as regras estiverem prontos.",browseCollection:"Explorar a colecção",playStepsTitle:"A tua próxima vitória começa aqui.",rewardsTitle:"O melhor da<br>experiência.",rewardsText:"Mais acesso, mais formas de aproveitar cada jogo.",profileTitle:"O teu espaço.",profileText:"As tuas informações e preferências.",tabHome:"Início",tabGames:"Jogos",tabPlay:"Jogar",tabRewards:"Prémios",tabProfile:"Perfil"
  },
  en:{
   navGames:"Games",navPremium:"Premium",navAbout:"About",login:"Log in",createAccount:"Create account",
@@ -35,7 +35,7 @@ export const translations = {
   communityText:"Jogos da Banda brings people together through the games that are part of our culture. We are building a digital home to play, learn and compete safely.",
   footerNote:"Made for playing together.",email:"Email",password:"Password",displayName:"Player name",
   gameEnginePending:"Game engine in preparation",gameRulesNotice:"Local rules will be confirmed before matches are enabled.",
-  close:"Close",notifyMe:"Notify me when ready"
+  close:"Close",notifyMe:"Notify me when ready",homeGreeting:"YOUR BREAK STARTS HERE",homeSubtitle:"What are we playing today?",featureTitle:"The fun<br>is our game.",featureText:"Classics, friends and good times. All in one place.",discoverGames:"Discover games",curatedForYou:"PICKED FOR YOU",popularGames:"Featured games",seeAll:"See all",premiumStripTitle:"More games. More moments.",premiumStripText:"Discover the full experience for 1,000 Kz/month.",allGamesTitle:"Your games.",allGamesText:"Choose a classic and get the table ready.",playTitle:"Shall we play?",playText:"Find your next match.",playComingTitle:"We're getting the table ready.",playComingText:"Game modes and online matches will be enabled once the engines and rules are ready.",browseCollection:"Explore the collection",playStepsTitle:"Your next win starts here.",rewardsTitle:"The best of<br>the experience.",rewardsText:"More access, more ways to enjoy every game.",profileTitle:"Your space.",profileText:"Your details and preferences.",tabHome:"Home",tabGames:"Games",tabPlay:"Play",tabRewards:"Rewards",tabProfile:"Profile"
  }
 };
 export function applyTranslations(language) {
