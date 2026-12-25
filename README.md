@@ -1,10 +1,16 @@
 # Jogos da Banda
 
+**Version 2.0.0 — mobile-first app redesign**
+
+The app shell now uses five persistent destinations (Home, Games, Play, Rewards and Profile), an app-style bottom navigation, a shared visual stage for every game, responsive touch-friendly controls, and a refreshed dark graphite / citrus palette. The supplied Supabase project URL and publishable key are present in the root `config.js`.
+
 A modular, responsive web/PWA foundation for an Angolan games platform.
 
 ## Included in this delivery
 
-- Responsive Portuguese-first interface with a language toggle (Portuguese / English).
+- Mobile-first app interface with a Portuguese / English toggle, five-tab bottom navigation, touch-friendly screens and responsive desktop layout.
+- Shared game artwork and game-detail stage so all titles feel like part of one product.
+- Refreshed visual identity, app-style profile and rewards screens, and a clearer Premium presentation.
 - Supabase email/password authentication and profile loading.
 - Game catalogue for Nante, Sueca, Pesca and Dama.
 - Modular game-engine registry and shared game-screen contract.
