@@ -296,7 +296,7 @@ function renderNanteSetup(){
       // The finish lane remains tied to the physical seat and does not move.
       const home=seatId==='yellow'?[15,3]:seatId==='red'?[15,15]:[...seat.home];
       const baseSeatId=seatId==='yellow'?'red':seatId==='red'?'yellow':seatId;
-      return {...source,seatId,baseSeatId,start:seat.start,home,finishLane:FINISH_LANES[seatId]};
+      return {...source,seatId,baseSeatId,start:PLAYERS.find(p=>p.id===baseSeatId).start,home,finishLane:FINISH_LANES[baseSeatId]};
     });
     nanteState.currentPlayerIndex=0;nanteSelectedDie=null;nanteSelectedPiece=null;nanteKeepScreenAwake();renderNante();scheduleNanteAi();
   });
@@ -320,9 +320,9 @@ function nanteTranslateMessage(message){
 }
 function nanteBuildBoard(){
   const host=$('nante-game-ui');
-  host.innerHTML=`<div class="nante-player-strip" id="nante-player-strip"></div><div class="nante-board-frame"><div class="nante-board" id="nante-board"></div></div><div class="nante-controls" id="nante-controls"></div><div class="nante-message" id="nante-message" aria-live="polite"></div><div class="nante-choice-layer hidden" id="nante-choice-layer"><div class="nante-choice-card"><span class="overline" id="nante-choice-kicker">ESCOLHE A TUA JOGADA</span><h3 id="nante-choice-title">Escolhe uma peça</h3><div id="nante-choice-options"></div><button class="secondary-button" id="nante-choice-cancel">Cancelar</button></div></div>`;
+  host.innerHTML=`<div class="nante-player-strip" id="nante-player-strip"></div><div class="nante-board-frame"><div class="nante-board" id="nante-board"></div><button type="button" class="nante-zoom-out" id="nante-zoom-out" hidden>↙ Zoom out</button></div><div class="nante-controls" id="nante-controls"></div><div class="nante-message" id="nante-message" aria-live="polite"></div><div class="nante-choice-layer hidden" id="nante-choice-layer"><div class="nante-choice-card"><span class="overline" id="nante-choice-kicker">ESCOLHE A TUA JOGADA</span><h3 id="nante-choice-title">Escolhe uma peça</h3><div id="nante-choice-options"></div><button class="secondary-button" id="nante-choice-cancel">Cancelar</button></div></div>`;
   const board=$('nante-board');
-  TRACK.forEach(([r,c],index)=>{const cell=document.createElement('div'),label=SECTION_LABELS[index%20],safe=SAFE_INDICES.includes(index),ficha=FICHA_INDICES.includes(index);cell.className=`nante-cell track-cell ${safe?'safe-cell':''} ${ficha?'ficha-cell':''} ${(r===10||r===12)?'label-rotated':''}`;cell.style.gridRow=`${r+1}`;cell.style.gridColumn=`${c+1}`;cell.dataset.nanteCell=`${r},${c}`;cell.dataset.trackIndex=index;const span=document.createElement('span');span.className='nante-cell-label';span.textContent=label;cell.append(span);const layer=document.createElement('div');layer.className='nante-piece-layer';cell.append(layer);board.append(cell);});
+  TRACK.forEach(([r,c],index)=>{const cell=document.createElement('div'),label=SECTION_LABELS[index%20],safe=SAFE_INDICES.includes(index),ficha=FICHA_INDICES.includes(index);cell.className=`nante-cell track-cell ${safe?'safe-cell':''} ${ficha?'ficha-cell':''} ${label==='FICHA'?'ficha-wide-label':''} ${(r===10||r===12)?'label-rotated':''}`;cell.style.gridRow=`${r+1}`;cell.style.gridColumn=`${c+1}`;cell.dataset.nanteCell=`${r},${c}`;cell.dataset.trackIndex=index;const span=document.createElement('span');span.className='nante-cell-label';span.textContent=label;cell.append(span);const layer=document.createElement('div');layer.className='nante-piece-layer';cell.append(layer);board.append(cell);});
   Object.entries(FINISH_LANES).forEach(([seatId,lane])=>{
     const player=nanteState.players.find(p=>p.seatId===seatId),colour=player?.id||seatId;
     lane.forEach(([r,c],i)=>{const cell=document.createElement('div');cell.className=`nante-cell nante-finish-cell finish-${colour} ${(seatId==='green'||seatId==='red')?'label-rotated':''}`;cell.style.gridRow=`${r+1}`;cell.style.gridColumn=`${c+1}`;cell.dataset.nanteCell=`${r},${c}`;const span=document.createElement('span');span.className='nante-cell-label';span.textContent=ROMAN_NUMERALS[i];cell.append(span);const layer=document.createElement('div');layer.className='nante-piece-layer';cell.append(layer);board.append(cell);});
@@ -330,7 +330,7 @@ function nanteBuildBoard(){
   nanteState.players.forEach(player=>{const home=document.createElement('section');home.className=`nante-home home-${player.id}`;const [r,c]=player.home;home.style.gridRow=`${r+1} / span 5`;home.style.gridColumn=`${c+1} / span 5`;home.innerHTML=`<b>${nantePlayerName(player).toUpperCase()}</b><small>BASE</small><div class="nante-home-pieces" data-nante-home="${player.id}"></div><div class="nante-finished-pieces" data-nante-finished="${player.id}"></div>`;board.append(home);});
   const centre=document.createElement('div');centre.className='nante-centre';centre.style.gridRow='12';centre.style.gridColumn='12';centre.innerHTML='';board.append(centre);
   board.addEventListener('click',e=>{const target=e.target.closest('.move-preview');if(target){handleNantePreviewClick(target.dataset.previewDie);return;}const piece=e.target.closest('[data-nante-piece]');if(piece)handleNantePieceClick(piece.dataset.nantePlayer,Number(piece.dataset.nantePiece));});
-  $('nante-choice-cancel').addEventListener('click',()=>$('nante-choice-layer').classList.add('hidden'));
+  $('nante-choice-cancel').addEventListener('click',()=>$('nante-choice-layer').classList.add('hidden'));$('nante-zoom-out').addEventListener('click',nanteResetBoardZoom);
 }
 function nantePieceMarkup(player,piece){return `<button type="button" class="nante-piece ${player.id}" data-nante-piece="${piece.id}" data-nante-player="${player.id}" aria-label="${nantePlayerName(player)} — peça ${piece.id+1}"><i class="pawn-body"></i><b class="pawn-collar"></b><em class="pawn-head"></em></button>`;}
 function nanteDieFace(value){
@@ -421,7 +421,7 @@ function playNantePendingMotion(){
   });
 }
 function commitNanteHumanMove(dieIndex,pieceId,route){
-  const player=getNanteCurrentPlayer(nanteState);
+  nanteResetBoardZoom();const player=getNanteCurrentPlayer(nanteState);
   try{
     nanteState=dieIndex==='sum'?combineNanteDice(nanteState,pieceId,route):useNanteDie(nanteState,dieIndex,pieceId,route);
     animateNantePiece(player.id,pieceId);nanteSound(nanteState.pendingBonus?'capture':'move');
@@ -527,6 +527,25 @@ function scheduleNanteAi(){
     renderNante();scheduleNanteAi();
   },2800);
 }
+function nanteResetBoardZoom(){
+  const board=$('nante-board'),button=$('nante-zoom-out');
+  if(board){board.style.transform='';board.style.transformOrigin='';board.classList.remove('is-zoomed');}
+  if(button)button.hidden=true;
+}
+function nanteZoomToSelectedPiece(){
+  const board=$('nante-board'),button=$('nante-zoom-out');
+  if(!board||nanteSelectedPiece===null||!nanteState?.dice)return;
+  const piece=board.querySelector(`[data-nante-player="${nanteHumanColor}"][data-nante-piece="${nanteSelectedPiece}"]`);
+  if(!piece)return;
+  board.style.transform='';board.classList.remove('is-zoomed');
+  const frame=board.parentElement,br=board.getBoundingClientRect(),pr=piece.getBoundingClientRect();
+  const scale=1.62,cx=pr.left-br.left+pr.width/2,cy=pr.top-br.top+pr.height/2;
+  const dx=frame.clientWidth/2-cx*scale,dy=frame.clientHeight/2-cy*scale;
+  board.style.transformOrigin='0 0';
+  board.style.transform=`translate3d(${dx}px,${dy}px,0) scale(${scale})`;
+  board.classList.add('is-zoomed');
+  if(button)button.hidden=false;
+}
 function renderNante(){
   if(!nanteState){renderNanteSetup();return;}if(!$('nante-board'))nanteBuildBoard();
   const player=getNanteCurrentPlayer(nanteState),isOver=nanteState.phase==='finished',humanTurn=player.id===nanteHumanColor;
@@ -539,7 +558,7 @@ function renderNante(){
   else{controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'A TUA VEZ':'YOUR TURN'}</span><b>${state.language==='pt'?'Toca numa peça iluminada e depois no destino marcado':'Tap a highlighted piece, then its marked destination'}</b><small>${nanteTranslateMessage(nanteState.message)}</small></div><div class="nante-dice" id="nante-dice">${dice.map((v,i)=>`<button type="button" class="nante-die die-3d ${nanteState.usedDice[i]?'used':''} ${nanteSelectedDie===i?'chosen':''} ${nanteRolling?'rolling':''}" data-nante-die="${i}" ${nanteState.usedDice[i]||nanteState.rerollPending?.[i]||nanteRolling?'disabled':''} aria-label="Die ${i+1}: ${v}">${nanteDieFace(v)}</button>`).join('')}${nanteState.rerollPending?.some(Boolean)?`<button type="button" class="nante-reroll-button" data-nante-reroll>${state.language==='pt'?'Lançar novamente':'Roll again'} ↻</button>`:''}${!nanteState.usedDice.some(Boolean)&&!nanteState.rerollPending?.some(Boolean)?`<button type="button" class="nante-die-sum ${nanteSelectedDie==='sum'?'chosen':''}" data-nante-combine title="${state.language==='pt'?'Juntar os dois dados':'Combine both dice'}">+</button>`:''}</div>`;}
   $('nante-controls').innerHTML=controls;$('nante-message').textContent=nanteTranslateMessage(nanteState.message);
   $('nante-roll')?.addEventListener('click',nanteLaunchDice);$('nante-controls').querySelector('[data-nante-reroll]')?.addEventListener('click',nanteRerollPendingDice);$('nante-controls').querySelectorAll('[data-nante-die]').forEach(b=>b.addEventListener('click',()=>{nanteSelectedDie=Number(b.dataset.nanteDie);nanteSelectedPiece=null;renderNante();}));$('nante-controls').querySelector('[data-nante-combine]')?.addEventListener('click',()=>{nanteSelectedDie='sum';nanteSelectedPiece=null;renderNante();});$('nante-restart')?.addEventListener('click',startNante);
-  if($('nante-new-game')){$('nante-new-game').textContent=state.language==='pt'?'Nova partida ↻':'New game ↻';$('nante-new-game').onclick=startNante;}
+  if($('nante-new-game')){$('nante-new-game').textContent=state.language==='pt'?'Nova partida ↻':'New game ↻';$('nante-new-game').onclick=startNante;}if(nanteSelectedPiece!==null&&humanTurn&&dice)requestAnimationFrame(()=>nanteZoomToSelectedPiece());else nanteResetBoardZoom();
 }
 
 function startDama(){
