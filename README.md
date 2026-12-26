@@ -245,3 +245,13 @@ The Nante rules and board coordinates were ported from the original project sour
 - Increased the board presentation size and refined responsive sizing.
 - Added FLIP-based piece travel animation between actual board positions.
 - Kept Nante rules, two-dice logic, player selection, AI opponents, capture bonus and Supabase configuration unchanged.
+
+
+## v2.10.0 — Nante board scale, dice and pacing
+- Rebuilt the Nante table as a wide, scrollable play surface instead of shrinking the board to fit small screens.
+- Increased the actual outer track spaces (the FICHA positions numbered 1, 2, 3, etc.), not just their labels. The square board has a 1,260px minimum width on phones and scales up to 1,920px on larger screens; scrolling is available rather than shrinking its spaces to fit.
+- Enlarged the track labels, FICHA/safe markers, finish numerals, bases, pawns and dice to match the larger play area.
+- Refined the dice as large rounded six-faced cubes with deeper bevels, high-contrast pips, a longer tumble and bounce, and a settled face orientation.
+- Slowed dice rolls to about 2.1 seconds, added a longer AI thinking pause, and slowed AI movement intervals.
+- Changed on-track movement to animate square-by-square along the 80-space circuit and finish lane, rather than jumping diagonally across the board.
+- Kept Nante's existing rules, two-dice system, combined-dice option, capture bonus, player colour selection, AI opponents and Supabase configuration unchanged.
