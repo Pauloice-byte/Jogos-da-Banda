@@ -246,10 +246,24 @@ function runSuecaAi() {
 
 
 
+let nanteWakeLock=null;
+async function nanteKeepScreenAwake(){
+  if(!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+  try{if(!nanteWakeLock) nanteWakeLock=await navigator.wakeLock.request('screen');
+    if(!$('nante-modal')||$('nante-modal').classList.contains('hidden')){await nanteWakeLock.release();nanteWakeLock=null;return;}
+    nanteWakeLock.addEventListener('release',()=>{nanteWakeLock=null;});
+  }catch(error){/* Wake Lock is optional; gameplay continues normally. */}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&nanteState&&$('nante-modal')&&!$('nante-modal').classList.contains('hidden'))nanteKeepScreenAwake();
+});
+const nanteModalForWake=$('nante-modal');
+if(nanteModalForWake&&'MutationObserver' in window){new MutationObserver(()=>{if(nanteModalForWake.classList.contains('hidden')&&nanteWakeLock){nanteWakeLock.release().catch(()=>{});nanteWakeLock=null;}}).observe(nanteModalForWake,{attributes:true,attributeFilter:['class']});}
+
 function startNante(){
   if(nanteAiTimer)clearTimeout(nanteAiTimer);
   nanteState=null; nanteRolling=false; nanteSelectedDie=null; nanteSelectedPiece=null;
-  hideModal("game-modal"); renderNanteSetup(); showModal("nante-modal");
+  hideModal("game-modal"); renderNanteSetup(); showModal("nante-modal"); nanteKeepScreenAwake();
 }
 function nantePlayerName(player){return state.language==='pt'?player.name:player.nameEn;}
 function nanteSound(kind='move'){
@@ -274,8 +288,8 @@ function renderNanteSetup(){
     const colourOrder=PLAYERS.map(p=>p.id);
     const humanIndex=colourOrder.indexOf(nanteHumanColor);
     const clockwiseColours=[0,1,2,3].map(offset=>colourOrder[(humanIndex+offset)%4]);
-    const seatToColour={yellow:clockwiseColours[0],red:clockwiseColours[1],blue:clockwiseColours[2],green:clockwiseColours[3]};
-    const clockwiseSeats=['yellow','red','blue','green'];
+    const seatToColour={yellow:clockwiseColours[0],blue:clockwiseColours[1],green:clockwiseColours[2],red:clockwiseColours[3]};
+    const clockwiseSeats=['yellow','blue','green','red'];
     nanteState.players=clockwiseSeats.map(seatId=>{
       const colourId=seatToColour[seatId],source=nanteState.players.find(p=>p.id===colourId),seat=PLAYERS.find(p=>p.id===seatId);
       // Keep the chosen player facing the user, but place their home base on the user's left.
@@ -284,7 +298,7 @@ function renderNanteSetup(){
       const baseSeatId=seatId==='yellow'?'red':seatId==='red'?'yellow':seatId;
       return {...source,seatId,baseSeatId,start:seat.start,home,finishLane:FINISH_LANES[seatId]};
     });
-    nanteState.currentPlayerIndex=0;nanteSelectedDie=null;nanteSelectedPiece=null;renderNante();scheduleNanteAi();
+    nanteState.currentPlayerIndex=0;nanteSelectedDie=null;nanteSelectedPiece=null;nanteKeepScreenAwake();renderNante();scheduleNanteAi();
   });
 }
 function nanteTranslateMessage(message){
@@ -297,6 +311,7 @@ function nanteTranslateMessage(message){
   if(message==='Peça chegou à FICHA!')return 'Piece reached FICHA!';
   if(message==='Bónus de 20 aplicado.')return '20-space bonus applied.';
   if(message==='Não existe movimento possível com este dado.')return 'No legal move with this die.';
+  if(message==='Números iguais! Lança novamente os dois dados.')return 'Matching dice! Roll both dice again.';
   if(message.startsWith('Dados: '))return message.replace('Dados: ','Dice: ').replace(' e ',' and ');
   if(message.startsWith('É a vez de '))return `It is ${player?nantePlayerName(player):'the next player'}'s turn.`;
   if(message.includes('venceu!'))return `${player?nantePlayerName(player):'Player'} wins!`;
@@ -312,8 +327,8 @@ function nanteBuildBoard(){
     const player=nanteState.players.find(p=>p.seatId===seatId),colour=player?.id||seatId;
     lane.forEach(([r,c],i)=>{const cell=document.createElement('div');cell.className=`nante-cell nante-finish-cell finish-${colour} ${(seatId==='green'||seatId==='red')?'label-rotated':''}`;cell.style.gridRow=`${r+1}`;cell.style.gridColumn=`${c+1}`;cell.dataset.nanteCell=`${r},${c}`;const span=document.createElement('span');span.className='nante-cell-label';span.textContent=ROMAN_NUMERALS[i];cell.append(span);const layer=document.createElement('div');layer.className='nante-piece-layer';cell.append(layer);board.append(cell);});
   });
-  nanteState.players.forEach(player=>{const home=document.createElement('section');home.className=`nante-home home-${player.id}`;const [r,c]=player.home;home.style.gridRow=`${r+1} / span 5`;home.style.gridColumn=`${c+1} / span 5`;home.innerHTML=`<b>${nantePlayerName(player).toUpperCase()}</b><small>BASE</small><div class="nante-home-pieces" data-nante-home="${player.id}"></div>`;board.append(home);});
-  const centre=document.createElement('div');centre.className='nante-centre';centre.style.gridRow='12';centre.style.gridColumn='12';centre.innerHTML='<span class="nante-centre-flag">🇦🇴</span><b>NANTE</b><small>NÃO TE ERRITES</small><div class="nante-finished-pieces"></div>';board.append(centre);
+  nanteState.players.forEach(player=>{const home=document.createElement('section');home.className=`nante-home home-${player.id}`;const [r,c]=player.home;home.style.gridRow=`${r+1} / span 5`;home.style.gridColumn=`${c+1} / span 5`;home.innerHTML=`<b>${nantePlayerName(player).toUpperCase()}</b><small>BASE</small><div class="nante-home-pieces" data-nante-home="${player.id}"></div><div class="nante-finished-pieces" data-nante-finished="${player.id}"></div>`;board.append(home);});
+  const centre=document.createElement('div');centre.className='nante-centre';centre.style.gridRow='12';centre.style.gridColumn='12';centre.innerHTML='';board.append(centre);
   board.addEventListener('click',e=>{const target=e.target.closest('.move-preview');if(target){handleNantePreviewClick(target.dataset.previewDie);return;}const piece=e.target.closest('[data-nante-piece]');if(piece)handleNantePieceClick(piece.dataset.nantePlayer,Number(piece.dataset.nantePiece));});
   $('nante-choice-cancel').addEventListener('click',()=>$('nante-choice-layer').classList.add('hidden'));
 }
@@ -338,7 +353,7 @@ function nanteRenderTokens(){
   for(const p of nanteState.players)for(const piece of p.pieces){const temp=document.createElement('div');temp.innerHTML=nantePieceMarkup(p,piece);const token=temp.firstElementChild;
     if(p.id===nanteHumanColor&&humanTurn&&selectable.has(piece.id)&&p.id===player.id)token.classList.add('is-legal');
     if(p.id===nanteHumanColor&&piece.id===nanteSelectedPiece)token.classList.add('is-selected');
-    if(piece.finished){board.querySelector('.nante-finished-pieces')?.append(token);continue;}
+    if(piece.finished){board.querySelector(`[data-nante-finished="${p.id}"]`)?.append(token);continue;}
     if(piece.progress<0){const home=board.querySelector(`[data-nante-home="${p.id}"]`),base=BASE_POSITIONS[p.baseSeatId||p.seatId||p.id][piece.id];token.style.gridRow=String(base[0]-p.home[0]+1);token.style.gridColumn=String(base[1]-p.home[1]+1);home?.append(token);continue;}
     const pos=getPiecePosition(p,piece);if(pos)board.querySelector(`[data-nante-cell="${pos[0]},${pos[1]}"] .nante-piece-layer`)?.append(token);
   }
@@ -445,39 +460,6 @@ const NANTE_DIE_ROTATIONS={
 function animateNanteDice(values,duration=1900,indices=[0,1]){
   const dice=[...document.querySelectorAll('#nante-dice .nante-die')];
   if(!dice.length)return Promise.resolve();
-  const frame=document.querySelector('#nante-game-ui .nante-board-frame');
-  const flightPromises=[];
-  if(frame){
-    const fr=frame.getBoundingClientRect();
-    indices.forEach(index=>{
-      const source=dice[index];if(!source)return;
-      const sr=source.getBoundingClientRect();
-      const size=Math.max(42,Math.min(58,fr.width*.12));
-      const flight=document.createElement('div');
-      flight.className='nante-dice-flight';
-      flight.innerHTML=nanteDieFace(values[index]||1);
-      Object.assign(flight.style,{position:'absolute',width:`${size}px`,height:`${size}px`,'--flight-half':`${size/2}px`,left:`${sr.left+sr.width/2-fr.left-size/2}px`,top:`${sr.top+sr.height/2-fr.top-size/2}px`,zIndex:'50',pointerEvents:'none'});
-      frame.append(flight);
-      const targetX=Math.max(4,Math.random()*(fr.width-size-8));
-      const targetY=Math.max(4,Math.random()*(fr.height-size-8));
-      const dx=targetX-(sr.left+sr.width/2-fr.left-size/2);
-      const dy=targetY-(sr.top+sr.height/2-fr.top-size/2);
-      const cube=flight.querySelector('.die-cube');
-      const face=NANTE_DIE_ROTATIONS[values[index]||1];
-      const final=`rotateX(${face.x}deg) rotateY(${face.y}deg) rotateZ(${face.z}deg)`;
-      const flightAnim=flight.animate([
-        {transform:'translate3d(0,0,0) rotate(0deg) scale(.82)',opacity:1},
-        {transform:`translate3d(${dx*.35}px,${dy*.35-28}px,0) rotate(150deg) scale(1.12)`,offset:.34,opacity:1},
-        {transform:`translate3d(${dx*.78}px,${dy*.78+8}px,0) rotate(330deg) scale(.98)`,offset:.72,opacity:1},
-        {transform:`translate3d(${dx}px,${dy}px,0) rotate(360deg) scale(1)`,opacity:1}
-      ],{duration:850,easing:'cubic-bezier(.18,.72,.2,1)'});
-      if(cube){cube.style.transform=final;cube.animate([
-        {transform:'rotateX(0deg) rotateY(0deg) rotateZ(0deg)'},
-        {transform:`rotateX(${720+face.x}deg) rotateY(${900+face.y}deg) rotateZ(${540+face.z}deg)`}
-      ],{duration:850,easing:'cubic-bezier(.2,.7,.2,1)'});}
-      flightPromises.push(flightAnim.finished.catch(()=>{}).then(()=>{if(cube)cube.style.transform=final;return flight.animate([{opacity:1},{opacity:0}],{duration:420,delay:650}).finished.catch(()=>{});}).then(()=>flight.remove()));
-    });
-  }
   const spinPromises=indices.map(index=>{
     const die=dice[index],value=values[index]||1,face=NANTE_DIE_ROTATIONS[value];
     if(!die)return Promise.resolve();
@@ -505,8 +487,9 @@ function animateNanteDice(values,duration=1900,indices=[0,1]){
       cube.style.transform=end;die.style.transform='translate3d(0,0,0)';die.classList.remove('rolling');bounce.cancel();tumble.cancel();
     });
   });
-  return Promise.all([...spinPromises,...flightPromises]);
+  return Promise.all(spinPromises);
 }
+
 async function nanteRerollPendingDice(){
   if(!nanteState?.rerollPending?.some(Boolean)||nanteRolling)return;
   const indices=nanteState.rerollPending.map((pending,i)=>pending?i:-1).filter(i=>i>=0);
