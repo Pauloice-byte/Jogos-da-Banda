@@ -710,66 +710,67 @@
 }
 
 
-/* NANTE v2.13 — understated table-drawn board and dice flight */
+/* NANTE v2.13 — understated table-drawn board */
 #nante-game-ui .nante-home,
 #nante-game-ui .home-blue,
 #nante-game-ui .home-green,
 #nante-game-ui .home-yellow,
 #nante-game-ui .home-red{
-  background:transparent!important;
-  border:1px dashed rgba(224,239,216,.34)!important;
-  border-radius:2px!important;
-  box-shadow:none!important;
-  color:#eef4e9!important;
-  text-shadow:none!important;
+  background:transparent!important;border:1px dashed rgba(224,239,216,.34)!important;border-radius:2px!important;box-shadow:none!important;color:#eef4e9!important;text-shadow:none!important;
 }
-#nante-game-ui .nante-home>b,
-#nante-game-ui .nante-home>small{
-  color:rgba(239,246,232,.68)!important;
-  text-shadow:none!important;
-}
-#nante-game-ui .nante-cell.track-cell,
-#nante-game-ui .nante-cell.safe-cell,
-#nante-game-ui .nante-cell.ficha-cell,
-#nante-game-ui .nante-finish-cell,
-#nante-game-ui .nante-finish-cell.finish-blue,
-#nante-game-ui .nante-finish-cell.finish-green,
-#nante-game-ui .nante-finish-cell.finish-yellow,
-#nante-game-ui .nante-finish-cell.finish-red{
-  background:transparent!important;
-  border:1px solid rgba(230,241,220,.48)!important;
-  border-radius:0!important;
-  box-shadow:none!important;
-}
-#nante-game-ui .nante-cell-label,
-#nante-game-ui .nante-cell.safe-cell .nante-cell-label,
-#nante-game-ui .nante-cell.ficha-cell .nante-cell-label,
-#nante-game-ui .nante-finish-cell .nante-cell-label{
-  color:rgba(242,248,235,.88)!important;
-  text-shadow:none!important;
-  font-weight:700!important;
-}
-#nante-game-ui .nante-cell.move-preview{
-  background:rgba(220,244,172,.18)!important;
-  outline:2px solid #e1f2b8!important;
-  outline-offset:-2px!important;
-  box-shadow:none!important;
-}
-#nante-game-ui .nante-board-frame{position:relative!important;overflow:visible!important}
-#nante-game-ui .nante-dice-flight{z-index:60;display:grid;place-items:center;filter:drop-shadow(0 7px 5px #0008)}
-#nante-game-ui .nante-dice-flight .die-stage{width:100%!important;height:100%!important;transform:none!important}
-#nante-game-ui .nante-dice-flight .die-cube{width:100%!important;height:100%!important}
-#nante-game-ui .nante-dice-flight .die-face{width:100%!important;height:100%!important}
-@media(max-width:700px){#nante-game-ui .nante-dice-flight{filter:drop-shadow(0 4px 3px #0008)}}
+#nante-game-ui .nante-home>b,#nante-game-ui .nante-home>small{color:rgba(239,246,232,.68)!important;text-shadow:none!important}
+#nante-game-ui .nante-cell.track-cell,#nante-game-ui .nante-cell.safe-cell,#nante-game-ui .nante-cell.ficha-cell,#nante-game-ui .nante-finish-cell,#nante-game-ui .nante-finish-cell.finish-blue,#nante-game-ui .nante-finish-cell.finish-green,#nante-game-ui .nante-finish-cell.finish-yellow,#nante-game-ui .nante-finish-cell.finish-red{background:transparent!important;border:1px solid rgba(230,241,220,.48)!important;border-radius:0!important;box-shadow:none!important}
+#nante-game-ui .nante-cell-label,#nante-game-ui .nante-cell.safe-cell .nante-cell-label,#nante-game-ui .nante-cell.ficha-cell .nante-cell-label,#nante-game-ui .nante-finish-cell .nante-cell-label{color:rgba(242,248,235,.88)!important;text-shadow:none!important;font-weight:700!important}
+#nante-game-ui .nante-cell.move-preview{background:rgba(220,244,172,.18)!important;outline:2px solid #e1f2b8!important;outline-offset:-2px!important;box-shadow:none!important}
 
 #nante-game-ui .nante-board-frame{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
 #nante-game-ui .nante-board{background:#246448!important;border:1px solid rgba(230,241,220,.4)!important;border-radius:2px!important;box-shadow:none!important}
 #nante-game-ui .nante-reroll-button{min-height:34px;padding:0 11px;border:1px solid rgba(226,242,196,.48);border-radius:8px;background:rgba(222,242,192,.12);color:#edf5e4;font:800 10px Manrope;white-space:nowrap}
 #nante-game-ui .nante-reroll-button:active{transform:scale(.97)}
 
-#nante-game-ui .nante-dice-flight .die-face-front{transform:translateZ(var(--flight-half))!important}
-#nante-game-ui .nante-dice-flight .die-face-back{transform:rotateY(180deg) translateZ(var(--flight-half))!important}
-#nante-game-ui .nante-dice-flight .die-face-right{transform:rotateY(90deg) translateZ(var(--flight-half))!important}
-#nante-game-ui .nante-dice-flight .die-face-left{transform:rotateY(-90deg) translateZ(var(--flight-half))!important}
-#nante-game-ui .nante-dice-flight .die-face-top{transform:rotateX(90deg) translateZ(var(--flight-half))!important}
-#nante-game-ui .nante-dice-flight .die-face-bottom{transform:rotateX(-90deg) translateZ(var(--flight-half))!important}
+
+
+/* NANTE v2.14 — upright solid pieces, subtle legal glow, empty centre */
+#nante-game-ui .nante-piece{
+  transform:translateY(-2px)!important;
+  transform-origin:50% 100%!important;
+  filter:drop-shadow(0 5px 3px rgba(0,0,0,.62))!important;
+  perspective:none!important;
+}
+#nante-game-ui .nante-piece .pawn-body{
+  background:var(--piece-color)!important;
+  filter:brightness(.92)!important;
+  box-shadow:inset 2px 0 2px rgba(255,255,255,.22),inset -3px 0 4px rgba(0,0,0,.28)!important;
+}
+#nante-game-ui .nante-piece .pawn-collar{
+  background:var(--piece-color)!important;
+  border:2px solid var(--piece-dark)!important;
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.28),0 2px 3px rgba(0,0,0,.38)!important;
+}
+#nante-game-ui .nante-piece .pawn-head{
+  background:var(--piece-color)!important;
+  border:2px solid var(--piece-dark)!important;
+  box-shadow:inset 2px 2px 2px rgba(255,255,255,.24),inset -3px -3px 4px rgba(0,0,0,.3),0 2px 3px rgba(0,0,0,.38)!important;
+}
+#nante-game-ui .nante-piece.blue{--piece-color:#087cff;--piece-dark:#004caa}
+#nante-game-ui .nante-piece.green{--piece-color:#00bd4d;--piece-dark:#006b2c}
+#nante-game-ui .nante-piece.yellow{--piece-color:#ffd400;--piece-dark:#a86d00}
+#nante-game-ui .nante-piece.red{--piece-color:#f00018;--piece-dark:#8e0011}
+#nante-game-ui .nante-piece.is-legal{
+  outline:0!important;
+  outline-offset:0!important;
+  filter:drop-shadow(0 0 5px #f5ff80) drop-shadow(0 0 11px rgba(235,255,90,.9)) drop-shadow(0 5px 3px rgba(0,0,0,.62))!important;
+  animation:nante-pawn-ready .8s ease-in-out infinite alternate;
+}
+#nante-game-ui .nante-piece.is-selected{
+  outline:0!important;
+  outline-offset:0!important;
+  filter:drop-shadow(0 0 7px #fff) drop-shadow(0 0 13px rgba(235,255,90,.95)) drop-shadow(0 6px 3px rgba(0,0,0,.65))!important;
+  transform:translateY(-10px) scale(1.12)!important;
+}
+#nante-game-ui .nante-centre{background:transparent!important;border:0!important;box-shadow:none!important}
+#nante-game-ui .nante-centre>*:not(.nante-finished-pieces){display:none!important}
+#nante-game-ui .nante-centre .nante-finished-pieces{background:transparent!important;border:0!important;box-shadow:none!important}
+
+#nante-game-ui .nante-home .nante-finished-pieces{width:100%;max-width:100%;min-height:10%;max-height:20%;flex:0 0 auto;gap:2px;overflow:hidden}
+#nante-game-ui .nante-home .nante-finished-pieces .nante-piece{width:16px;height:20px;max-width:16px;max-height:20px;min-width:5px;min-height:7px}
