@@ -486,7 +486,6 @@
 
 
 /* NANTE v2.11 — fixed player-facing seats, larger track cells and result-accurate dice */
-#nante-game-ui{width:clamp(2400px,145vw,2800px)!important;min-width:2400px;max-width:none!important;overflow:visible!important}
 .nante-board-frame{width:100%!important;max-width:none!important;aspect-ratio:1/1;flex:0 0 auto}
 .nante-board{width:100%;height:100%;gap:5px;padding:14px;grid-template-columns:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr));grid-template-rows:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr))}
 .nante-cell.track-cell{border-width:3px;box-shadow:inset 0 3px 6px #fff,0 4px 7px #0006}
@@ -517,7 +516,6 @@
 .nante-die.die-3d.rolling .die-cube{animation:none!important;transition:none!important}
 .nante-choice-option:disabled{opacity:.42;cursor:not-allowed;border-style:dashed}
 @media(max-width:700px){
-  #nante-game-ui{width:2400px!important;min-width:2400px;margin-left:0;margin-right:0;padding:0 12px 24px}
   .nante-board-frame{width:100%!important;padding:12px;border-radius:18px}
   .nante-board{gap:4px;padding:10px;border-width:5px}
   .nante-cell.track-cell{border-width:2px}
@@ -528,7 +526,7 @@
   .die-face-front{transform:translateZ(46px)}.die-face-back{transform:rotateY(180deg) translateZ(46px)}.die-face-right{transform:rotateY(90deg) translateZ(46px)}.die-face-left{transform:rotateY(-90deg) translateZ(46px)}.die-face-top{transform:rotateX(90deg) translateZ(46px)}.die-face-bottom{transform:rotateX(-90deg) translateZ(46px)}
   .die-pips{inset:10px}.die-pips i{width:14px;height:14px}
 }
-@media(max-width:390px){#nante-game-ui{width:2400px!important;min-width:2400px}.nante-die.die-3d{width:118px;height:118px;min-width:118px;min-height:118px}}
+@media(max-width:390px){.nante-die.die-3d{width:118px;height:118px;min-width:118px;min-height:118px}}
 @media(prefers-reduced-motion:reduce){.nante-die.die-3d.rolling,.nante-die.die-3d.rolling .die-cube{animation:none!important}}
 
 /* Dice are viewed from above the table: the selected pip face must finish on top. */
@@ -710,3 +708,68 @@
   #nante-game-ui{overflow:visible!important}
   #nante-game-ui .nante-board-frame{width:min(62vw,calc(100dvh - 190px),460px)!important}
 }
+
+
+/* NANTE v2.13 — understated table-drawn board and dice flight */
+#nante-game-ui .nante-home,
+#nante-game-ui .home-blue,
+#nante-game-ui .home-green,
+#nante-game-ui .home-yellow,
+#nante-game-ui .home-red{
+  background:transparent!important;
+  border:1px dashed rgba(224,239,216,.34)!important;
+  border-radius:2px!important;
+  box-shadow:none!important;
+  color:#eef4e9!important;
+  text-shadow:none!important;
+}
+#nante-game-ui .nante-home>b,
+#nante-game-ui .nante-home>small{
+  color:rgba(239,246,232,.68)!important;
+  text-shadow:none!important;
+}
+#nante-game-ui .nante-cell.track-cell,
+#nante-game-ui .nante-cell.safe-cell,
+#nante-game-ui .nante-cell.ficha-cell,
+#nante-game-ui .nante-finish-cell,
+#nante-game-ui .nante-finish-cell.finish-blue,
+#nante-game-ui .nante-finish-cell.finish-green,
+#nante-game-ui .nante-finish-cell.finish-yellow,
+#nante-game-ui .nante-finish-cell.finish-red{
+  background:transparent!important;
+  border:1px solid rgba(230,241,220,.48)!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+#nante-game-ui .nante-cell-label,
+#nante-game-ui .nante-cell.safe-cell .nante-cell-label,
+#nante-game-ui .nante-cell.ficha-cell .nante-cell-label,
+#nante-game-ui .nante-finish-cell .nante-cell-label{
+  color:rgba(242,248,235,.88)!important;
+  text-shadow:none!important;
+  font-weight:700!important;
+}
+#nante-game-ui .nante-cell.move-preview{
+  background:rgba(220,244,172,.18)!important;
+  outline:2px solid #e1f2b8!important;
+  outline-offset:-2px!important;
+  box-shadow:none!important;
+}
+#nante-game-ui .nante-board-frame{position:relative!important;overflow:visible!important}
+#nante-game-ui .nante-dice-flight{z-index:60;display:grid;place-items:center;filter:drop-shadow(0 7px 5px #0008)}
+#nante-game-ui .nante-dice-flight .die-stage{width:100%!important;height:100%!important;transform:none!important}
+#nante-game-ui .nante-dice-flight .die-cube{width:100%!important;height:100%!important}
+#nante-game-ui .nante-dice-flight .die-face{width:100%!important;height:100%!important}
+@media(max-width:700px){#nante-game-ui .nante-dice-flight{filter:drop-shadow(0 4px 3px #0008)}}
+
+#nante-game-ui .nante-board-frame{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
+#nante-game-ui .nante-board{background:#246448!important;border:1px solid rgba(230,241,220,.4)!important;border-radius:2px!important;box-shadow:none!important}
+#nante-game-ui .nante-reroll-button{min-height:34px;padding:0 11px;border:1px solid rgba(226,242,196,.48);border-radius:8px;background:rgba(222,242,192,.12);color:#edf5e4;font:800 10px Manrope;white-space:nowrap}
+#nante-game-ui .nante-reroll-button:active{transform:scale(.97)}
+
+#nante-game-ui .nante-dice-flight .die-face-front{transform:translateZ(var(--flight-half))!important}
+#nante-game-ui .nante-dice-flight .die-face-back{transform:rotateY(180deg) translateZ(var(--flight-half))!important}
+#nante-game-ui .nante-dice-flight .die-face-right{transform:rotateY(90deg) translateZ(var(--flight-half))!important}
+#nante-game-ui .nante-dice-flight .die-face-left{transform:rotateY(-90deg) translateZ(var(--flight-half))!important}
+#nante-game-ui .nante-dice-flight .die-face-top{transform:rotateX(90deg) translateZ(var(--flight-half))!important}
+#nante-game-ui .nante-dice-flight .die-face-bottom{transform:rotateX(-90deg) translateZ(var(--flight-half))!important}
