@@ -774,3 +774,49 @@
 
 #nante-game-ui .nante-home .nante-finished-pieces{width:100%;max-width:100%;min-height:10%;max-height:20%;flex:0 0 auto;gap:2px;overflow:hidden}
 #nante-game-ui .nante-home .nante-finished-pieces .nante-piece{width:16px;height:20px;max-width:16px;max-height:20px;min-width:5px;min-height:7px}
+
+
+/* NANTE 2.15 — solid pawns, readable FICHA labels and selected-piece close-up */
+#nante-game-ui .nante-piece{
+  box-shadow:none!important;
+  border:1px solid rgba(255,255,255,.82)!important;
+  transform:translateZ(0);
+  filter:none!important;
+}
+#nante-game-ui .nante-piece i,
+#nante-game-ui .nante-piece .pawn-body,
+#nante-game-ui .nante-piece .pawn-collar,
+#nante-game-ui .nante-piece .pawn-head{
+  box-shadow:none!important;
+}
+#nante-game-ui .nante-piece.blue{background:#1675d1!important}
+#nante-game-ui .nante-piece.green{background:#15945a!important}
+#nante-game-ui .nante-piece.yellow{background:#e4ad16!important}
+#nante-game-ui .nante-piece.red{background:#d92736!important}
+#nante-game-ui .nante-cell.ficha-wide-label .nante-cell-label{
+  transform:none!important;
+  width:100%;
+  max-width:100%;
+  white-space:nowrap;
+  text-align:center;
+  font-size:clamp(5px,.78vw,10px);
+  letter-spacing:-.25px;
+}
+#nante-game-ui .nante-board-frame{position:relative;overflow:hidden;isolation:isolate}
+#nante-game-ui .nante-board{
+  transform-origin:0 0;
+  transition:transform .48s cubic-bezier(.2,.78,.18,1);
+  will-change:transform;
+}
+#nante-game-ui .nante-board.is-zoomed{z-index:4}
+#nante-game-ui .nante-zoom-out{
+  position:absolute;z-index:10;top:10px;right:10px;
+  min-height:38px;padding:8px 13px;border:1px solid #ffffff80;
+  border-radius:999px;background:#0b201bdc;color:#fff;
+  font:800 12px Manrope,sans-serif;backdrop-filter:blur(8px);
+  box-shadow:0 3px 12px #0003;
+}
+#nante-game-ui .nante-zoom-out[hidden]{display:none!important}
+@media(max-width:600px){
+  #nante-game-ui .nante-zoom-out{top:6px;right:6px;min-height:32px;padding:6px 10px;font-size:11px}
+}
