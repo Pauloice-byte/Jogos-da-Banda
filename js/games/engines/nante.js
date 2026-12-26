@@ -33,7 +33,7 @@ export const BASE_POSITIONS = {
   yellow:[[15,15],[15,17],[17,16]], red:[[15,3],[15,5],[17,4]]
 };
 
-const clone = state => ({...state, players:state.players.map(p=>({...p,pieces:p.pieces.map(x=>({...x}))})), dice:state.dice?[...state.dice]:null, usedDice:[...state.usedDice], bonusQueue:state.bonusQueue||0});
+const clone = state => ({...state, players:state.players.map(p=>({...p,pieces:p.pieces.map(x=>({...x}))})), dice:state.dice?[...state.dice]:null, lastDice:[...(state.lastDice||[1,1])], usedDice:[...state.usedDice], rerollPending:[...(state.rerollPending||[false,false])], bonusQueue:state.bonusQueue||0});
 export const getTrackIndex = (player, progress) => (player.start + progress) % TRACK_LENGTH;
 export function getPiecePosition(player,piece){
   if(piece.progress<0)return null;
@@ -91,11 +91,11 @@ export function executeNanteMovement(players,player,piece,value,route="circuit")
   piece.progress=total%TRACK_LENGTH;result.moved=true;result.captured=captureAt(players,player,piece);return result;
 }
 export function createNanteState(){
-  return {gameId:"nante",version:1,phase:"playing",players:PLAYERS.map(p=>({...p,seatId:p.id,finishLane:FINISH_LANES[p.id],firstSixUsed:false,pieces:Array.from({length:PIECES_PER_PLAYER},(_,id)=>({id,progress:-1,finished:false}))})),currentPlayerIndex:0,dice:null,usedDice:[false,false],bonusQueue:0,pendingBonus:false,winnerId:null,message:"O primeiro seis de cada jogador coloca duas peças em jogo.",lastAction:null};
+  return {gameId:"nante",version:1,phase:"playing",players:PLAYERS.map(p=>({...p,seatId:p.id,finishLane:FINISH_LANES[p.id],firstSixUsed:false,pieces:Array.from({length:PIECES_PER_PLAYER},(_,id)=>({id,progress:-1,finished:false}))})),currentPlayerIndex:0,dice:null,lastDice:[1,1],usedDice:[false,false],rerollPending:[false,false],bonusQueue:0,pendingBonus:false,winnerId:null,message:"O primeiro seis de cada jogador coloca duas peças em jogo.",lastAction:null};
 }
 function currentPlayer(state){return state.players[state.currentPlayerIndex];}
-function nextTurn(state){state.dice=null;state.usedDice=[false,false];state.currentPlayerIndex=(state.currentPlayerIndex+1)%state.players.length;state.message=`É a vez de ${currentPlayer(state).name}.`;}
-function finishPendingTurn(state){state.pendingBonus=false;if(currentPlayer(state).pieces.every(p=>p.finished)){state.phase="finished";state.winnerId=currentPlayer(state).id;state.message=`${currentPlayer(state).name} venceu!`;return;}if(state.usedDice.every(Boolean))nextTurn(state);}
+function nextTurn(state){state.dice=null;state.usedDice=[false,false];state.rerollPending=[false,false];state.currentPlayerIndex=(state.currentPlayerIndex+1)%state.players.length;state.message=`É a vez de ${currentPlayer(state).name}.`;}
+function finishPendingTurn(state){state.pendingBonus=false;if(currentPlayer(state).pieces.every(p=>p.finished)){state.phase="finished";state.winnerId=currentPlayer(state).id;state.message=`${currentPlayer(state).name} venceu!`;return;}if(state.usedDice.every(Boolean)&&!state.rerollPending?.some(Boolean))nextTurn(state);}
 function validateRoute(player,piece,value,route){
   if(piece.progress>=TRACK_LENGTH||route!=="finish")return;
   const total=piece.progress+value;
@@ -104,15 +104,15 @@ function validateRoute(player,piece,value,route){
 export function rollNanteDice(state,values){
   if(state.phase!=="playing"||state.dice||state.pendingBonus)throw new Error("Não podes lançar os dados agora.");
   if(!Array.isArray(values)||values.length!==2||values.some(v=>!Number.isInteger(v)||v<1||v>6))throw new Error("Resultado dos dados inválido.");
-  const next=clone(state);next.dice=[...values];next.usedDice=[false,false];
+  const next=clone(state);next.dice=[...values];next.lastDice=[...values];next.usedDice=[false,false];
   const player=currentPlayer(next);
   if(!player.firstSixUsed&&values.includes(6)){
     player.firstSixUsed=true;
     const pieces=player.pieces.filter(p=>p.progress<0&&!p.finished).slice(0,2);
     pieces.forEach(piece=>executeNanteMovement(next.players,player,piece,6));
-    next.usedDice[values.indexOf(6)]=true;
-    next.message="Primeiro seis! Duas peças entram em jogo. Usa o outro dado.";
-    if(next.usedDice.every(Boolean))nextTurn(next);
+    values.forEach((value,index)=>{if(value===6){next.usedDice[index]=true;next.rerollPending[index]=true;}});
+    next.message="Primeiro seis! Duas peças entram em jogo. Lança novamente o dado que mostrou seis.";
+    if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);
   }else next.message=`Dados: ${values[0]} e ${values[1]}.`;
   next.lastAction="roll";return next;
 }
@@ -123,10 +123,10 @@ export function useNanteDie(state,index,pieceId,route="circuit"){
   validateRoute(player,piece,value,route);
   const result=executeNanteMovement(next.players,player,piece,value,route);
   if(!result.moved)throw new Error("Movimento inválido ou bloqueado.");
-  next.usedDice[index]=true;next.lastAction="move";
+  next.usedDice[index]=true;if(value===6)next.rerollPending[index]=true;next.lastAction="move";
   if(result.captured.length){next.bonusQueue+=result.captured.length;next.pendingBonus=true;next.message=`Captura! ${result.captured.length} peça(s). Escolhe uma peça para o bónus de 20.`;}
   else next.message=piece.finished?"Peça chegou à FICHA!":"Movimento realizado.";
-  if(!next.pendingBonus){if(player.pieces.every(p=>p.finished)){next.phase="finished";next.winnerId=player.id;next.message=`${player.name} venceu!`;}else if(next.usedDice.every(Boolean))nextTurn(next);}
+  if(!next.pendingBonus){if(player.pieces.every(p=>p.finished)){next.phase="finished";next.winnerId=player.id;next.message=`${player.name} venceu!`;}else if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);}
   return next;
 }
 export function combineNanteDice(state,pieceId,route="circuit"){
@@ -136,15 +136,27 @@ export function combineNanteDice(state,pieceId,route="circuit"){
   validateRoute(player,piece,value,route);
   const result=executeNanteMovement(next.players,player,piece,value,route);
   if(!result.moved)throw new Error("Movimento inválido ou bloqueado.");
-  next.usedDice=[true,true];next.lastAction="combine";
+  next.usedDice=[true,true];next.dice.forEach((die,index)=>{if(die===6)next.rerollPending[index]=true;});next.lastAction="combine";
   if(result.captured.length){next.bonusQueue+=result.captured.length;next.pendingBonus=true;next.message=`Captura! ${result.captured.length} peça(s). Escolhe uma peça para o bónus de 20.`;}
   else next.message=piece.finished?"Peça chegou à FICHA!":"Movimento realizado.";
-  if(!next.pendingBonus){if(player.pieces.every(p=>p.finished)){next.phase="finished";next.winnerId=player.id;next.message=`${player.name} venceu!`;}else if(next.usedDice.every(Boolean))nextTurn(next);}
+  if(!next.pendingBonus){if(player.pieces.every(p=>p.finished)){next.phase="finished";next.winnerId=player.id;next.message=`${player.name} venceu!`;}else if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);}
   return next;
 }
 export function passNanteDie(state,index){
   if(!state.dice||state.usedDice[index]||state.pendingBonus)throw new Error("Este dado não está disponível.");
-  const next=clone(state);next.usedDice[index]=true;next.message="Não existe movimento possível com este dado.";if(next.usedDice.every(Boolean))nextTurn(next);return next;
+  const next=clone(state);next.usedDice[index]=true;if(next.dice[index]===6)next.rerollPending[index]=true;next.message="Não existe movimento possível com este dado.";if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);return next;
+}
+export function rerollNanteDice(state,indices,values){
+  if(!state.dice||!Array.isArray(indices)||!indices.length||!Array.isArray(values)||values.length!==2)throw new Error("Não existe dado para lançar novamente.");
+  const next=clone(state);
+  for(const index of indices){
+    if(![0,1].includes(index)||!next.rerollPending[index])throw new Error("Este dado não tem lançamento extra.");
+    const value=values[index];if(!Number.isInteger(value)||value<1||value>6)throw new Error("Resultado do dado inválido.");
+    next.dice[index]=value;next.lastDice[index]=value;next.usedDice[index]=false;next.rerollPending[index]=false;
+  }
+  next.message="Dado lançado novamente.";next.lastAction="reroll";
+  if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);
+  return next;
 }
 export function applyNanteBonus(state,pieceId){
   if(!state.pendingBonus||state.bonusQueue<=0)throw new Error("Não existe bónus pendente.");
@@ -162,7 +174,7 @@ export function getNanteCurrentPlayer(state){return currentPlayer(state);}
 export function getNanteResult(state){return {complete:state.phase==="finished",winnerId:state.winnerId,scores:state.players.map(p=>({playerId:p.id,finished:p.pieces.filter(x=>x.finished).length}))};}
 export const nanteEngine={
   id:"nante",rulesConfirmed:true,createInitialState:createNanteState,
-  validateAction(state,action){try{if(action.type==="roll")rollNanteDice(state,action.values);else if(action.type==="move")useNanteDie(state,action.dieIndex,action.pieceId,action.route);else if(action.type==="combine")combineNanteDice(state,action.pieceId,action.route);else if(action.type==="pass")passNanteDie(state,action.dieIndex);else if(action.type==="bonus")applyNanteBonus(state,action.pieceId);else return {valid:false,reason:"Unknown action."};return {valid:true};}catch(error){return {valid:false,reason:error.message};}},
-  applyAction(state,action){if(action.type==="roll")return rollNanteDice(state,action.values);if(action.type==="move")return useNanteDie(state,action.dieIndex,action.pieceId,action.route);if(action.type==="combine")return combineNanteDice(state,action.pieceId,action.route);if(action.type==="pass")return passNanteDie(state,action.dieIndex);if(action.type==="bonus")return applyNanteBonus(state,action.pieceId);throw new Error("Acção Nante desconhecida.");},
+  validateAction(state,action){try{if(action.type==="roll")rollNanteDice(state,action.values);else if(action.type==="move")useNanteDie(state,action.dieIndex,action.pieceId,action.route);else if(action.type==="combine")combineNanteDice(state,action.pieceId,action.route);else if(action.type==="pass")passNanteDie(state,action.dieIndex);else if(action.type==="reroll")rerollNanteDice(state,action.indices,action.values);else if(action.type==="bonus")applyNanteBonus(state,action.pieceId);else return {valid:false,reason:"Unknown action."};return {valid:true};}catch(error){return {valid:false,reason:error.message};}},
+  applyAction(state,action){if(action.type==="roll")return rollNanteDice(state,action.values);if(action.type==="move")return useNanteDie(state,action.dieIndex,action.pieceId,action.route);if(action.type==="combine")return combineNanteDice(state,action.pieceId,action.route);if(action.type==="pass")return passNanteDie(state,action.dieIndex);if(action.type==="reroll")return rerollNanteDice(state,action.indices,action.values);if(action.type==="bonus")return applyNanteBonus(state,action.pieceId);throw new Error("Acção Nante desconhecida.");},
   getResult:getNanteResult
 };
