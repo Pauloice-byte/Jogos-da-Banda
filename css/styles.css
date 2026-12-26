@@ -538,3 +538,175 @@
 /* Keep the six cube faces in one preserved 3D context; shadow belongs on the die, not the cube. */
 .die-cube{filter:none!important;will-change:transform}
 .die-stage{filter:none!important;transform-style:preserve-3d}
+
+
+/* NANTE v2.12 — responsive phone board, player-left home base and level result die */
+#nante-modal{
+  padding:0!important;
+  place-items:stretch!important;
+  overflow:hidden!important;
+}
+#nante-modal .nante-modal{
+  width:100vw!important;
+  max-width:none!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  border-radius:0!important;
+  padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  overflow:hidden!important;
+}
+#nante-modal .nante-heading{
+  width:100%!important;
+  max-width:1100px!important;
+  flex:0 0 auto!important;
+  padding:0 42px 0 2px!important;
+}
+#nante-game-ui{
+  width:100%!important;
+  min-width:0!important;
+  max-width:1100px!important;
+  min-height:0!important;
+  flex:1 1 auto!important;
+  align-self:center!important;
+  margin:0!important;
+  padding:0 0 4px!important;
+  gap:8px!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  align-items:center!important;
+}
+#nante-game-ui .nante-player-strip,
+#nante-game-ui .nante-controls,
+#nante-game-ui .nante-message{
+  width:100%!important;
+  max-width:100%!important;
+  flex:0 0 auto!important;
+}
+#nante-game-ui .nante-board-frame{
+  width:min(94vw,calc(100dvh - 260px),720px)!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:auto!important;
+  aspect-ratio:1 / 1!important;
+  flex:0 0 auto!important;
+  padding:clamp(4px,1.2vw,10px)!important;
+  border-radius:clamp(10px,2vw,20px)!important;
+}
+#nante-game-ui .nante-board{
+  width:100%!important;
+  height:100%!important;
+  gap:clamp(1px,.35vw,4px)!important;
+  padding:clamp(3px,.8vw,8px)!important;
+  border-width:clamp(2px,.5vw,5px)!important;
+  grid-template-columns:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr))!important;
+  grid-template-rows:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr))!important;
+}
+#nante-game-ui .nante-cell{min-width:0;min-height:0}
+#nante-game-ui .nante-cell-label{
+  font-size:clamp(8px,1.45vw,19px)!important;
+  letter-spacing:0!important;
+}
+#nante-game-ui .nante-cell.safe-cell .nante-cell-label,
+#nante-game-ui .nante-cell.ficha-cell .nante-cell-label,
+#nante-game-ui .nante-finish-cell .nante-cell-label{
+  font-size:clamp(8px,1.55vw,20px)!important;
+}
+#nante-game-ui .nante-home{
+  min-width:0;
+  min-height:0;
+  gap:clamp(2px,.7vw,8px);
+  padding:clamp(2px,.8vw,9px);
+}
+#nante-game-ui .nante-home>b{font-size:clamp(8px,1.6vw,20px)!important}
+#nante-game-ui .nante-home>small{font-size:clamp(6px,1vw,12px)!important}
+#nante-game-ui .nante-piece{
+  max-width:clamp(12px,4.2vw,58px)!important;
+  max-height:clamp(15px,5vw,68px)!important;
+  min-width:8px!important;
+  min-height:10px!important;
+}
+#nante-game-ui .nante-piece-layer:has(.nante-piece:nth-child(2)) .nante-piece{
+  max-width:clamp(10px,3.4vw,46px)!important;
+  max-height:clamp(13px,4.2vw,56px)!important;
+}
+#nante-game-ui .nante-piece-layer:has(.nante-piece:nth-child(3)) .nante-piece{
+  max-width:clamp(9px,3vw,40px)!important;
+  max-height:clamp(11px,3.7vw,50px)!important;
+}
+#nante-game-ui .nante-controls{
+  min-height:58px!important;
+  padding:7px 9px!important;
+  gap:7px!important;
+  flex-wrap:wrap!important;
+}
+#nante-game-ui .nante-turn-copy{min-width:0;flex:1 1 110px}
+#nante-game-ui .nante-turn-copy>b{font-size:clamp(10px,1.2vw,15px)!important}
+#nante-game-ui .nante-turn-copy>small{font-size:clamp(8px,1vw,12px)!important}
+#nante-game-ui .nante-controls .primary-button{min-height:42px!important;padding:0 13px!important;font-size:12px!important}
+#nante-game-ui .nante-dice{gap:5px!important;perspective:900px}
+#nante-game-ui .nante-die.die-3d{
+  width:68px!important;height:68px!important;
+  min-width:68px!important;min-height:68px!important;
+  overflow:visible!important;
+}
+#nante-game-ui .die-stage{
+  width:58px!important;height:58px!important;
+  transform:none!important;
+  transform-style:preserve-3d!important;
+}
+#nante-game-ui .die-cube{
+  width:58px!important;height:58px!important;
+  transform:var(--cube-end);
+  transform-style:preserve-3d!important;
+}
+#nante-game-ui .die-face{
+  width:58px!important;height:58px!important;
+  border-radius:9px!important;
+}
+#nante-game-ui .die-face-front{transform:translateZ(29px)!important}
+#nante-game-ui .die-face-back{transform:rotateY(180deg) translateZ(29px)!important}
+#nante-game-ui .die-face-right{transform:rotateY(90deg) translateZ(29px)!important}
+#nante-game-ui .die-face-left{transform:rotateY(-90deg) translateZ(29px)!important}
+#nante-game-ui .die-face-top{transform:rotateX(90deg) translateZ(29px)!important}
+#nante-game-ui .die-face-bottom{transform:rotateX(-90deg) translateZ(29px)!important}
+#nante-game-ui .die-pips{inset:7px!important}
+#nante-game-ui .die-pips i{width:9px!important;height:9px!important}
+#nante-game-ui .nante-die-sum{width:38px!important;height:38px!important;font-size:22px!important}
+#nante-game-ui .nante-message{font-size:clamp(9px,1vw,13px)!important;line-height:1.35!important}
+@media(max-width:700px){
+  #nante-modal .nante-modal{padding-left:5px!important;padding-right:5px!important;gap:5px!important}
+  #nante-modal .nante-heading{padding-right:38px!important}
+  #nante-modal .nante-heading h2{font-size:clamp(16px,4.5vw,22px)!important}
+  #nante-modal .nante-heading small{font-size:8px!important}
+  #nante-game-ui{gap:6px!important}
+  #nante-game-ui .nante-player-strip{gap:3px!important}
+  #nante-game-ui .nante-player-chip{min-height:42px!important;padding:5px 3px!important;gap:4px!important}
+  #nante-game-ui .nante-player-chip>i{width:9px!important;height:9px!important}
+  #nante-game-ui .nante-player-chip b{font-size:clamp(8px,2.4vw,10px)!important}
+  #nante-game-ui .nante-player-chip small{font-size:7px!important}
+  #nante-game-ui .nante-board-frame{width:min(calc(100vw - 14px),calc(100dvh - 245px))!important;padding:4px!important}
+  #nante-game-ui .nante-controls{min-height:50px!important;padding:5px!important}
+  #nante-game-ui .nante-die.die-3d{width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important}
+  #nante-game-ui .die-stage,
+  #nante-game-ui .die-cube{width:48px!important;height:48px!important}
+  #nante-game-ui .die-face{width:48px!important;height:48px!important;border-radius:7px!important}
+  #nante-game-ui .die-face-front{transform:translateZ(24px)!important}
+  #nante-game-ui .die-face-back{transform:rotateY(180deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-right{transform:rotateY(90deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-left{transform:rotateY(-90deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-top{transform:rotateX(90deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-bottom{transform:rotateX(-90deg) translateZ(24px)!important}
+  #nante-game-ui .die-pips{inset:6px!important}
+  #nante-game-ui .die-pips i{width:7px!important;height:7px!important}
+}
+@media(max-height:650px) and (orientation:landscape){
+  #nante-modal .nante-modal{overflow-y:auto!important}
+  #nante-game-ui{overflow:visible!important}
+  #nante-game-ui .nante-board-frame{width:min(62vw,calc(100dvh - 190px),460px)!important}
+}
