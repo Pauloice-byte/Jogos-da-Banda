@@ -255,3 +255,12 @@ The Nante rules and board coordinates were ported from the original project sour
 - Slowed dice rolls to about 2.1 seconds, added a longer AI thinking pause, and slowed AI movement intervals.
 - Changed on-track movement to animate square-by-square along the 80-space circuit and finish lane, rather than jumping diagonally across the board.
 - Kept Nante's existing rules, two-dice system, combined-dice option, capture bonus, player colour selection, AI opponents and Supabase configuration unchanged.
+
+
+## Version 2.11.0 — Nante orientation, route choice and dice
+
+- The selected colour is always placed in the south-facing seat, directly in front of the player. The other three colours are shuffled among the remaining seats; each colour's home and Roman-numeral finish lane move together.
+- When a move reaches or crosses the FICHA after a full circuit, the human player is offered both choices: enter the Roman-numeral finish lane (when the roll fits) or continue around the main circuit. If the roll overshoots IX, the finish choice is shown but disabled.
+- Corrected the 3D cube face orientations and replaced the endless CSS spin with a result-directed 3D tumble and bounce that settles on the actual random value from 1 to 6. Human and AI use the same dice animation.
+- Enlarged the actual board track spaces and finishing spaces. The board is intentionally wide and horizontally scrollable on smaller screens rather than shrinking its cells.
+- Nante movement, first-six entry, two dice, combined dice, safe spaces, capture and +20 bonus rules remain intact. No Supabase schema or credentials changed.
