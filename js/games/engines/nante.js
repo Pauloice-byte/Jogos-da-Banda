@@ -38,7 +38,7 @@ export const getTrackIndex = (player, progress) => (player.start + progress) % T
 export function getPiecePosition(player,piece){
   if(piece.progress<0)return null;
   if(piece.finished)return player.home;
-  if(piece.progress>=TRACK_LENGTH)return FINISH_LANES[player.id][piece.progress-TRACK_LENGTH]||null;
+  if(piece.progress>=TRACK_LENGTH)return (player.finishLane||FINISH_LANES[player.seatId||player.id])[piece.progress-TRACK_LENGTH]||null;
   return TRACK[getTrackIndex(player,piece.progress)];
 }
 export function getPiecesOnSafeSpace(players,index){
@@ -91,7 +91,7 @@ export function executeNanteMovement(players,player,piece,value,route="circuit")
   piece.progress=total%TRACK_LENGTH;result.moved=true;result.captured=captureAt(players,player,piece);return result;
 }
 export function createNanteState(){
-  return {gameId:"nante",version:1,phase:"playing",players:PLAYERS.map(p=>({...p,firstSixUsed:false,pieces:Array.from({length:PIECES_PER_PLAYER},(_,id)=>({id,progress:-1,finished:false}))})),currentPlayerIndex:0,dice:null,usedDice:[false,false],bonusQueue:0,pendingBonus:false,winnerId:null,message:"O primeiro seis de cada jogador coloca duas peças em jogo.",lastAction:null};
+  return {gameId:"nante",version:1,phase:"playing",players:PLAYERS.map(p=>({...p,seatId:p.id,finishLane:FINISH_LANES[p.id],firstSixUsed:false,pieces:Array.from({length:PIECES_PER_PLAYER},(_,id)=>({id,progress:-1,finished:false}))})),currentPlayerIndex:0,dice:null,usedDice:[false,false],bonusQueue:0,pendingBonus:false,winnerId:null,message:"O primeiro seis de cada jogador coloca duas peças em jogo.",lastAction:null};
 }
 function currentPlayer(state){return state.players[state.currentPlayerIndex];}
 function nextTurn(state){state.dice=null;state.usedDice=[false,false];state.currentPlayerIndex=(state.currentPlayerIndex+1)%state.players.length;state.message=`É a vez de ${currentPlayer(state).name}.`;}
