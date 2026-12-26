@@ -1,6 +1,6 @@
 # Jogos da Banda
 
-**Version 2.7.0 — Nante playable local game**
+**Version 2.9.0 — Nante visual rebuild**
 
 The app shell now uses five persistent destinations (Home, Games, Play, Rewards and Profile), an app-style bottom navigation, a shared visual stage for every game, responsive touch-friendly controls, and a refreshed dark graphite / citrus palette. The supplied Supabase project URL and publishable key are present in the root `config.js`.
 
@@ -236,3 +236,12 @@ The Nante rules and board coordinates were ported from the original project sour
 - Reworked turn interaction: legal pieces illuminate, selecting a piece previews its possible destination(s), and tapping a destination completes the move.
 - Added Ludo-inspired pawn silhouettes and move/highlight animations.
 - Existing Sueca, Dama, Supabase credentials and schema remain unchanged.
+
+
+## v2.9.0 — Nante visual rebuild
+- Rebuilt the Nante dice as a six-sided 3D cube with independently rendered faces, rolling tumble and bounce.
+- Replaced circular tokens with high-contrast, solid-colour 3D pawn/cone pieces.
+- Enlarged board labels, safe/FICHA markers, Roman finish numerals, home labels and central area.
+- Increased the board presentation size and refined responsive sizing.
+- Added FLIP-based piece travel animation between actual board positions.
+- Kept Nante rules, two-dice logic, player selection, AI opponents, capture bonus and Supabase configuration unchanged.
