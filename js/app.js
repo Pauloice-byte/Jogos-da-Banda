@@ -469,13 +469,6 @@ function animateNanteDice(values,duration=1900,indices=[0,1]){
     const spinsY=1080+nanteRandomInt(3)*360+face.y;
     const spinsZ=720+nanteRandomInt(3)*360+face.z;
     die.classList.add('rolling');
-    const bounce=die.animate([
-      {transform:'translate3d(0,0,0) rotateZ(0deg)'},
-      {transform:'translate3d(-12px,-30px,0) rotateZ(-24deg)',offset:.2},
-      {transform:'translate3d(10px,-9px,0) rotateZ(20deg)',offset:.43},
-      {transform:'translate3d(-6px,-22px,0) rotateZ(-14deg)',offset:.72},
-      {transform:'translate3d(0,0,0) rotateZ(0deg)'}
-    ],{duration,easing:'cubic-bezier(.2,.72,.2,1)'});
     const tumble=cube.animate([
       {transform:'rotateX(0deg) rotateY(0deg) rotateZ(0deg)'},
       {transform:`rotateX(${spinsX*.24}deg) rotateY(${spinsY*.2}deg) rotateZ(${spinsZ*.2}deg)`,offset:.22},
@@ -483,8 +476,8 @@ function animateNanteDice(values,duration=1900,indices=[0,1]){
       {transform:`rotateX(${spinsX*.82}deg) rotateY(${spinsY*.84}deg) rotateZ(${spinsZ*.86}deg)`,offset:.76},
       {transform:`rotateX(${spinsX}deg) rotateY(${spinsY}deg) rotateZ(${spinsZ}deg)`}
     ],{duration,easing:'cubic-bezier(.16,.78,.18,1)'});
-    return Promise.all([bounce.finished.catch(()=>{}),tumble.finished.catch(()=>{})]).then(()=>{
-      cube.style.transform=end;die.style.transform='translate3d(0,0,0)';die.classList.remove('rolling');bounce.cancel();tumble.cancel();
+    return tumble.finished.catch(()=>{}).then(()=>{
+      cube.style.transform=end;die.style.transform='';die.classList.remove('rolling');tumble.cancel();
     });
   });
   return Promise.all(spinPromises);
@@ -537,15 +530,21 @@ function nanteZoomToSelectedPiece(){
   if(!board||nanteSelectedPiece===null||!nanteState?.dice)return;
   const piece=board.querySelector(`[data-nante-player="${nanteHumanColor}"][data-nante-piece="${nanteSelectedPiece}"]`);
   if(!piece)return;
-  board.style.transform='';board.classList.remove('is-zoomed');
-  const frame=board.parentElement,br=board.getBoundingClientRect(),pr=piece.getBoundingClientRect();
-  const scale=1.62,cx=pr.left-br.left+pr.width/2,cy=pr.top-br.top+pr.height/2;
-  const dx=frame.clientWidth/2-cx*scale,dy=frame.clientHeight/2-cy*scale;
-  board.style.transformOrigin='0 0';
-  board.style.transform=`translate3d(${dx}px,${dy}px,0) scale(${scale})`;
-  board.classList.add('is-zoomed');
+  const frame=board.parentElement;
+  const previousTransition=board.style.transition;
+  board.style.transition='none';board.style.transform='none';
+  const br=board.getBoundingClientRect(),pr=piece.getBoundingClientRect();
+  const scale=1.42;
+  const pieceX=pr.left-br.left+pr.width/2,pieceY=pr.top-br.top+pr.height/2;
+  const minX=Math.min(0,frame.clientWidth-br.width*scale),minY=Math.min(0,frame.clientHeight-br.height*scale);
+  const dx=Math.max(minX,Math.min(0,frame.clientWidth*.5-pieceX*scale));
+  const dy=Math.max(minY,Math.min(0,frame.clientHeight*.5-pieceY*scale));
+  board.style.transformOrigin='0 0';board.classList.add('is-zoomed');
+  void board.offsetWidth;
+  requestAnimationFrame(()=>{board.style.transition=previousTransition;board.style.transform=`translate3d(${dx}px,${dy}px,0) scale(${scale})`;});
   if(button)button.hidden=false;
 }
+
 function renderNante(){
   if(!nanteState){renderNanteSetup();return;}if(!$('nante-board'))nanteBuildBoard();
   const player=getNanteCurrentPlayer(nanteState),isOver=nanteState.phase==='finished',humanTurn=player.id===nanteHumanColor;
@@ -555,7 +554,7 @@ function renderNante(){
   else if(nanteState.pendingBonus){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'BÓNUS DE CAPTURA':'CAPTURE BONUS'}</span><b>+20 ${state.language==='pt'?'casas':'spaces'}</b><small>${state.language==='pt'?'Toca numa das tuas peças iluminadas.':'Tap one of your highlighted pieces.'}</small></div>`;}
   else if(!humanTurn){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'A JOGAR':'PLAYING'}</span><b>${nantePlayerName(player)} · ${state.language==='pt'?'computador':'computer'}</b><small>${state.language==='pt'?'Aguarda a jogada…':'Thinking…'}</small></div><div class="nante-dice" id="nante-dice">${dice?dice.map((v,i)=>`<span class="nante-die die-3d ${nanteState.usedDice[i]?'used':''}">${nanteDieFace(v)}</span>`).join(''):`<span class="nante-die die-3d ${nanteRolling?'rolling':''}">${nanteDieFace((nanteState.lastDice||[1,1])[0])}</span><span class="nante-die die-3d ${nanteRolling?'rolling':''}">${nanteDieFace((nanteState.lastDice||[1,1])[1])}</span>`}</div><div class="nante-ai-indicator"><i></i><i></i><i></i></div>`;}
   else if(!dice){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'A TUA VEZ':'YOUR TURN'}</span><b>${nantePlayerName(player)}</b><small>${state.language==='pt'?'Lança os dados para jogar.':'Roll to play.'}</small></div><div class="nante-dice" id="nante-dice"><span class="nante-die die-3d ${nanteRolling?'rolling':''}">${nanteDieFace((nanteState.lastDice||[1,1])[0])}</span><span class="nante-die die-3d ${nanteRolling?'rolling':''}">${nanteDieFace((nanteState.lastDice||[1,1])[1])}</span></div><button class="primary-button" id="nante-roll" ${nanteRolling?'disabled':''}>${state.language==='pt'?'Lançar':'Roll'} 🎲</button>`;}
-  else{controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'A TUA VEZ':'YOUR TURN'}</span><b>${state.language==='pt'?'Toca numa peça iluminada e depois no destino marcado':'Tap a highlighted piece, then its marked destination'}</b><small>${nanteTranslateMessage(nanteState.message)}</small></div><div class="nante-dice" id="nante-dice">${dice.map((v,i)=>`<button type="button" class="nante-die die-3d ${nanteState.usedDice[i]?'used':''} ${nanteSelectedDie===i?'chosen':''} ${nanteRolling?'rolling':''}" data-nante-die="${i}" ${nanteState.usedDice[i]||nanteState.rerollPending?.[i]||nanteRolling?'disabled':''} aria-label="Die ${i+1}: ${v}">${nanteDieFace(v)}</button>`).join('')}${nanteState.rerollPending?.some(Boolean)?`<button type="button" class="nante-reroll-button" data-nante-reroll>${state.language==='pt'?'Lançar novamente':'Roll again'} ↻</button>`:''}${!nanteState.usedDice.some(Boolean)&&!nanteState.rerollPending?.some(Boolean)?`<button type="button" class="nante-die-sum ${nanteSelectedDie==='sum'?'chosen':''}" data-nante-combine title="${state.language==='pt'?'Juntar os dois dados':'Combine both dice'}">+</button>`:''}</div>`;}
+  else{controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'A TUA VEZ':'YOUR TURN'}</span><b>${state.language==='pt'?'Toca numa peça iluminada e depois no destino marcado':'Tap a highlighted piece, then its marked destination'}</b><small>${nanteTranslateMessage(nanteState.message)}</small></div><div class="nante-dice" id="nante-dice">${dice.map((v,i)=>`<button type="button" class="nante-die die-3d ${nanteState.usedDice[i]?'used':''} ${nanteSelectedDie===i?'chosen':''} ${nanteRolling?'rolling':''} ${nanteState.rerollPending?.[i]?'reroll-target':(nanteRolling&&nanteState.rerollPending?.some(Boolean)?'reroll-dim':'')}" data-nante-die="${i}" ${nanteState.usedDice[i]||nanteState.rerollPending?.[i]||nanteRolling?'disabled':''} aria-label="Die ${i+1}: ${v}">${nanteDieFace(v)}</button>`).join('')}${nanteState.rerollPending?.some(Boolean)?`<button type="button" class="nante-reroll-button" data-nante-reroll>${state.language==='pt'?'Lançar novamente':'Roll again'} ↻</button>`:''}${!nanteState.usedDice.some(Boolean)&&!nanteState.rerollPending?.some(Boolean)?`<button type="button" class="nante-die-sum ${nanteSelectedDie==='sum'?'chosen':''}" data-nante-combine title="${state.language==='pt'?'Juntar os dois dados':'Combine both dice'}">+</button>`:''}</div>`;}
   $('nante-controls').innerHTML=controls;$('nante-message').textContent=nanteTranslateMessage(nanteState.message);
   $('nante-roll')?.addEventListener('click',nanteLaunchDice);$('nante-controls').querySelector('[data-nante-reroll]')?.addEventListener('click',nanteRerollPendingDice);$('nante-controls').querySelectorAll('[data-nante-die]').forEach(b=>b.addEventListener('click',()=>{nanteSelectedDie=Number(b.dataset.nanteDie);nanteSelectedPiece=null;renderNante();}));$('nante-controls').querySelector('[data-nante-combine]')?.addEventListener('click',()=>{nanteSelectedDie='sum';nanteSelectedPiece=null;renderNante();});$('nante-restart')?.addEventListener('click',startNante);
   if($('nante-new-game')){$('nante-new-game').textContent=state.language==='pt'?'Nova partida ↻':'New game ↻';$('nante-new-game').onclick=startNante;}if(nanteSelectedPiece!==null&&humanTurn&&dice)requestAnimationFrame(()=>nanteZoomToSelectedPiece());else nanteResetBoardZoom();
