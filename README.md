@@ -225,3 +225,14 @@ The three computer opponents use a basic heuristic, not advanced competitive str
 - No Supabase schema or credentials were changed. No online multiplayer or AI players were added to Nante in this release.
 
 The Nante rules and board coordinates were ported from the original project source: https://github.com/Pauloice-byte/Nante.
+
+
+## Version 2.8.0 — Nante table and gameplay refinement
+
+- Expanded and centred the Nante board/table for desktop and mobile.
+- Widened the inner finish lanes and increased track/home-space legibility.
+- Added colour selection before starting; the selected colour is controlled by the player, with three computer opponents.
+- Replaced flat dice with animated 3D-style dice and generated roll/move/capture sounds (enabled by default).
+- Reworked turn interaction: legal pieces illuminate, selecting a piece previews its possible destination(s), and tapping a destination completes the move.
+- Added Ludo-inspired pawn silhouettes and move/highlight animations.
+- Existing Sueca, Dama, Supabase credentials and schema remain unchanged.
