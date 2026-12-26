@@ -1,6 +1,6 @@
 # Jogos da Banda
 
-**Version 2.4.0 — Sueca full-screen visual and interaction upgrade**
+**Version 2.7.0 — Nante playable local game**
 
 The app shell now uses five persistent destinations (Home, Games, Play, Rewards and Profile), an app-style bottom navigation, a shared visual stage for every game, responsive touch-friendly controls, and a refreshed dark graphite / citrus palette. The supplied Supabase project URL and publishable key are present in the root `config.js`.
 
@@ -21,7 +21,7 @@ A modular, responsive web/PWA foundation for an Angolan games platform.
 
 ## Important scope and status
 
-This release includes a playable local single-player Sueca table against three computer-controlled opponents. Nante, Pesca and Dama remain in preparation. Sueca uses the rules confirmed by the project owner: 40 cards, four players in two fixed partnerships, the dealer’s bottom card reveals the trunfo, the dealer’s right-hand player leads, any card may be played, one game point per round won, and the first team to four game points wins. The browser game is a local prototype; online multiplayer, server-authoritative validation, matchmaking, persistent match history and stronger strategic AI are not included yet.
+This release includes playable Nante, Sueca and Dama games. Nante reproduces the rules and board geometry in the original Pauloice-byte/Nante project: four local players (Blue, Green, Yellow and Red), three pieces per player, an 80-cell circuit on the original 23×23 board grid, two dice per turn, first-six entry of two pieces, optional individual or combined dice movement, safe-space capacity of two, captures with a 20-space bonus, optional entry to a nine-space finish lane, and victory when all three pieces reach FICHA. Sueca is a local single-player table against three computer-controlled opponents. Sueca uses the rules confirmed by the project owner: 40 cards, four players in two fixed partnerships, the dealer’s bottom card reveals the trunfo, the dealer’s right-hand player leads, any card may be played, one game point per round won, and the first team to four game points wins. Nante is currently local hot-seat multiplayer on one device; online multiplayer, Supabase Realtime matchmaking, server-authoritative validation and persistent match history are not included yet. Dama is local against a computer opponent.
 
 The initial version does not implement cash wagering, deposits, withdrawals, a redeemable wallet, or real-money prizes. Do not enable those features without qualified Angolan legal advice, all required licences/approvals, and written payment-provider approval. Premium payments are also not connected to a provider in this starter.
 
@@ -213,3 +213,15 @@ The three computer opponents use a basic heuristic, not advanced competitive str
 - Activated Dama with standard 8x8 checkers rules, Cuca red pieces and Eka golden pieces.
 - Dama supports legal move highlighting, mandatory captures, multi-captures, kings, captured-piece collection and a computer opponent.
 - Dama is a local single-player game against the computer; online multiplayer is not included.
+
+
+## Version 2.7.0 — Nante
+
+- Activated Nante in the catalogue and Play screen.
+- Implemented the original 23×23 board geometry, 80-cell circuit, four nine-cell finish lanes, four home areas, FICHA squares and eight safe squares.
+- Implemented four local players in the original turn order: Azul, Verde, Amarelo, Vermelho. Each player has three pieces.
+- Implemented the first-six rule (two pieces enter), two dice, individual dice use, combined dice, blocked moves, safe-space capacity, captures, +20 capture bonuses, repeated bonus captures, finish-lane route choice, exact finish and win detection.
+- Added responsive full-screen Nante table, player indicators, animated dice and token movement feedback, piece-choice and route-choice dialogs, restart and Portuguese/English labels.
+- No Supabase schema or credentials were changed. No online multiplayer or AI players were added to Nante in this release.
+
+The Nante rules and board coordinates were ported from the original project source: https://github.com/Pauloice-byte/Nante.
