@@ -277,7 +277,11 @@ function renderNanteSetup(){
     const clockwiseSeats=['yellow','red','blue','green'];
     nanteState.players=clockwiseSeats.map(seatId=>{
       const colourId=seatToColour[seatId],source=nanteState.players.find(p=>p.id===colourId),seat=PLAYERS.find(p=>p.id===seatId);
-      return {...source,seatId,start:seat.start,home:[...seat.home],finishLane:FINISH_LANES[seatId]};
+      // Keep the chosen player facing the user, but place their home base on the user's left.
+      // The finish lane remains tied to the physical seat and does not move.
+      const home=seatId==='yellow'?[15,3]:seatId==='red'?[15,15]:[...seat.home];
+      const baseSeatId=seatId==='yellow'?'red':seatId==='red'?'yellow':seatId;
+      return {...source,seatId,baseSeatId,start:seat.start,home,finishLane:FINISH_LANES[seatId]};
     });
     nanteState.currentPlayerIndex=0;nanteSelectedDie=null;nanteSelectedPiece=null;renderNante();scheduleNanteAi();
   });
@@ -315,7 +319,7 @@ function nantePieceMarkup(player,piece){return `<button type="button" class="nan
 function nanteDieFace(value){
   const pipSets={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
   const faces=[['front',1],['back',6],['right',3],['left',4],['top',2],['bottom',5]];
-  const rotations={1:'rotateX(90deg) rotateY(0deg) rotateZ(0deg)',2:'rotateX(0deg) rotateY(0deg) rotateZ(0deg)',3:'rotateX(0deg) rotateY(0deg) rotateZ(-90deg)',4:'rotateX(0deg) rotateY(0deg) rotateZ(90deg)',5:'rotateX(180deg) rotateY(0deg) rotateZ(0deg)',6:'rotateX(-90deg) rotateY(0deg) rotateZ(0deg)'};
+  const rotations={1:'rotateX(0deg) rotateY(0deg) rotateZ(0deg)',2:'rotateX(-90deg) rotateY(0deg) rotateZ(0deg)',3:'rotateX(0deg) rotateY(-90deg) rotateZ(0deg)',4:'rotateX(0deg) rotateY(90deg) rotateZ(0deg)',5:'rotateX(90deg) rotateY(0deg) rotateZ(0deg)',6:'rotateX(0deg) rotateY(180deg) rotateZ(0deg)'};
   return `<span class="die-stage"><span class="die-cube" data-die-result="${value}" style="--cube-end:${rotations[value]||rotations[1]}">${faces.map(([side,n])=>`<span class="die-face die-face-${side}" aria-hidden="true"><span class="die-pips">${(pipSets[n]||pipSets[1]).map(pos=>`<i style="left:${((pos-1)%3)*33.333+16.667}%;top:${Math.floor((pos-1)/3)*33.333+16.667}%;"></i>`).join('')}</span></span>`).join('')}</span></span>`;
 }
 function nanteGetPreview(piece,value){
@@ -333,7 +337,7 @@ function nanteRenderTokens(){
     if(p.id===nanteHumanColor&&humanTurn&&selectable.has(piece.id)&&p.id===player.id)token.classList.add('is-legal');
     if(p.id===nanteHumanColor&&piece.id===nanteSelectedPiece)token.classList.add('is-selected');
     if(piece.finished){board.querySelector('.nante-finished-pieces')?.append(token);continue;}
-    if(piece.progress<0){const home=board.querySelector(`[data-nante-home="${p.id}"]`),base=BASE_POSITIONS[p.seatId||p.id][piece.id];token.style.gridRow=String(base[0]-p.home[0]+1);token.style.gridColumn=String(base[1]-p.home[1]+1);home?.append(token);continue;}
+    if(piece.progress<0){const home=board.querySelector(`[data-nante-home="${p.id}"]`),base=BASE_POSITIONS[p.baseSeatId||p.seatId||p.id][piece.id];token.style.gridRow=String(base[0]-p.home[0]+1);token.style.gridColumn=String(base[1]-p.home[1]+1);home?.append(token);continue;}
     const pos=getPiecePosition(p,piece);if(pos)board.querySelector(`[data-nante-cell="${pos[0]},${pos[1]}"] .nante-piece-layer`)?.append(token);
   }
   board.querySelectorAll('.nante-cell').forEach(c=>{c.classList.remove('move-preview');delete c.dataset.previewDie;});
@@ -433,8 +437,8 @@ function nanteRandomInt(max){
 }
 function nanteRollValues(){return [nanteRandomInt(6)+1,nanteRandomInt(6)+1];}
 const NANTE_DIE_ROTATIONS={
-  // The value is placed on the upper face, as on a die resting on the table.
-  1:{x:90,y:0,z:0},2:{x:0,y:0,z:0},3:{x:0,y:0,z:-90},4:{x:0,y:0,z:90},5:{x:180,y:0,z:0},6:{x:-90,y:0,z:0}
+  // Bring the face carrying the rolled value squarely toward the player.
+  1:{x:0,y:0,z:0},2:{x:-90,y:0,z:0},3:{x:0,y:-90,z:0},4:{x:0,y:90,z:0},5:{x:90,y:0,z:0},6:{x:0,y:180,z:0}
 };
 function animateNanteDice(values,duration=1750){
   const dice=[...document.querySelectorAll('#nante-dice .nante-die')];
