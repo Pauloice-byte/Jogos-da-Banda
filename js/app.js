@@ -28,6 +28,7 @@ let nanteSelectedPiece = null;
 let nanteAiTimer = null;
 let nanteAudioContext = null;
 let nanteAnimatedPiece = null;
+let nantePendingMotion = null;
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const translations = {
@@ -297,8 +298,13 @@ function nanteBuildBoard(){
   board.addEventListener('click',e=>{const target=e.target.closest('.move-preview');if(target){handleNantePreviewClick(target.dataset.previewDie);return;}const piece=e.target.closest('[data-nante-piece]');if(piece)handleNantePieceClick(piece.dataset.nantePlayer,Number(piece.dataset.nantePiece));});
   $('nante-choice-cancel').addEventListener('click',()=>$('nante-choice-layer').classList.add('hidden'));
 }
-function nantePieceMarkup(player,piece){return `<button type="button" class="nante-piece ${player.id}" data-nante-piece="${piece.id}" data-nante-player="${player.id}" aria-label="${nantePlayerName(player)} — peça ${piece.id+1}"><i></i></button>`;}
-function nanteDieFace(value){const coords={1:[[2,2]],2:[[0,0],[4,4]],3:[[0,0],[2,2],[4,4]],4:[[0,0],[0,4],[4,0],[4,4]],5:[[0,0],[0,4],[2,2],[4,0],[4,4]],6:[[0,0],[0,2],[0,4],[4,0],[4,2],[4,4]]};return `<span class="die-pips">${(coords[value]||coords[1]).map(([r,c])=>`<i style="--r:${r};--c:${c}"></i>`).join('')}</span>`;}
+function nantePieceMarkup(player,piece){return `<button type="button" class="nante-piece ${player.id}" data-nante-piece="${piece.id}" data-nante-player="${player.id}" aria-label="${nantePlayerName(player)} — peça ${piece.id+1}"><i class="pawn-body"></i><b class="pawn-collar"></b><em class="pawn-head"></em></button>`;}
+function nanteDieFace(value){
+  const pipSets={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
+  const faces=[['front',1],['back',6],['right',3],['left',4],['top',2],['bottom',5]];
+  const rotations={1:'rotateX(0deg) rotateY(0deg)',2:'rotateX(90deg) rotateY(0deg)',3:'rotateX(0deg) rotateY(-90deg)',4:'rotateX(0deg) rotateY(90deg)',5:'rotateX(-90deg) rotateY(0deg)',6:'rotateX(0deg) rotateY(180deg)'};
+  return `<span class="die-cube" style="--cube-end:${rotations[value]||rotations[1]}">${faces.map(([side,n])=>`<span class="die-face die-face-${side}" aria-hidden="true"><span class="die-pips">${(pipSets[n]||pipSets[1]).map(pos=>`<i style="left:${((pos-1)%3)*33.333+16.667}%;top:${Math.floor((pos-1)/3)*33.333+16.667}%;"></i>`).join('')}</span></span>`).join('')}</span>`;
+}
 function nanteGetPreview(piece,value){
   if(piece.progress<0)return piece.progress===-1&&value===6?getPiecePosition(getNanteCurrentPlayer(nanteState),{...piece,progress:0}):null;
   const player=getNanteCurrentPlayer(nanteState),total=piece.progress+value;
@@ -313,7 +319,6 @@ function nanteRenderTokens(){
   for(const p of nanteState.players)for(const piece of p.pieces){const temp=document.createElement('div');temp.innerHTML=nantePieceMarkup(p,piece);const token=temp.firstElementChild;
     if(p.id===nanteHumanColor&&humanTurn&&selectable.has(piece.id)&&p.id===player.id)token.classList.add('is-legal');
     if(p.id===nanteHumanColor&&piece.id===nanteSelectedPiece)token.classList.add('is-selected');
-    if(nanteAnimatedPiece&&nanteAnimatedPiece.playerId===p.id&&nanteAnimatedPiece.pieceId===piece.id)token.classList.add('just-moved');
     if(piece.finished){board.querySelector('.nante-finished-pieces')?.append(token);continue;}
     if(piece.progress<0){const home=board.querySelector(`[data-nante-home="${p.id}"]`),base=BASE_POSITIONS[p.id][piece.id];token.style.gridRow=String(base[0]-p.home[0]+1);token.style.gridColumn=String(base[1]-p.home[1]+1);home?.append(token);continue;}
     const pos=getPiecePosition(p,piece);if(pos)board.querySelector(`[data-nante-cell="${pos[0]},${pos[1]}"] .nante-piece-layer`)?.append(token);
@@ -337,7 +342,23 @@ function handleNantePieceClick(playerId,pieceId){
   if(!available.length)return;
   nanteSelectedPiece=pieceId;renderNante();
 }
-function animateNantePiece(playerId,pieceId){nanteAnimatedPiece={playerId,pieceId};setTimeout(()=>{nanteAnimatedPiece=null;document.querySelectorAll('#nante-board .just-moved').forEach(el=>el.classList.remove('just-moved'));},520);}
+function animateNantePiece(playerId,pieceId){
+  const current=document.querySelector(`#nante-board [data-nante-player="${playerId}"][data-nante-piece="${pieceId}"]`);
+  const rect=current?.getBoundingClientRect();
+  nantePendingMotion=rect?{playerId,pieceId,left:rect.left,top:rect.top}:null;
+  nanteAnimatedPiece={playerId,pieceId};
+}
+function playNantePendingMotion(){
+  const move=nantePendingMotion;if(!move)return;nantePendingMotion=null;
+  requestAnimationFrame(()=>{
+    const token=document.querySelector(`#nante-board [data-nante-player="${move.playerId}"][data-nante-piece="${move.pieceId}"]`);
+    if(!token)return;const end=token.getBoundingClientRect(),dx=move.left-end.left,dy=move.top-end.top;
+    token.style.transition='none';token.style.transform=`translate(${dx}px,${dy}px) translateY(-7px) scale(1.12)`;
+    token.style.zIndex='30';token.getBoundingClientRect();
+    requestAnimationFrame(()=>{token.style.transition='transform 560ms cubic-bezier(.18,.78,.2,1), filter 560ms ease';token.style.transform='translate(0,0) translateY(-2px) scale(1)';token.style.filter='brightness(1.08)';});
+    setTimeout(()=>{token.style.transition='';token.style.transform='';token.style.filter='';token.style.zIndex='';nanteAnimatedPiece=null;},600);
+  });
+}
 function handleNantePreviewClick(dieValue){
   if(!nanteState||nanteSelectedPiece===null||nanteRolling)return;
   const dieIndex=dieValue==='sum'?'sum':Number(dieValue),player=getNanteCurrentPlayer(nanteState),piece=player.pieces.find(p=>p.id===nanteSelectedPiece),value=dieIndex==='sum'?nanteState.dice?.[0]+nanteState.dice?.[1]:nanteState.dice?.[dieIndex];
@@ -371,7 +392,7 @@ function renderNante(){
   if(!nanteState){renderNanteSetup();return;}if(!$('nante-board'))nanteBuildBoard();
   const player=getNanteCurrentPlayer(nanteState),isOver=nanteState.phase==='finished',humanTurn=player.id===nanteHumanColor;
   $('nante-player-strip').innerHTML=nanteState.players.map(p=>`<div class="nante-player-chip ${p.id} ${p.id===player.id&&!isOver?'active':''}"><i></i><span><b>${nantePlayerName(p)}${p.id===nanteHumanColor?' · '+(state.language==='pt'?'TU':'YOU'):''}</b><small>${p.pieces.filter(x=>x.finished).length}/3 ${state.language==='pt'?'na Ficha':'home'}</small></span></div>`).join('');
-  nanteRenderTokens();const dice=nanteState.dice;let controls='';
+  nanteRenderTokens();playNantePendingMotion();const dice=nanteState.dice;let controls='';
   if(isOver){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'PARTIDA TERMINADA':'GAME OVER'}</span><b>${nantePlayerName(player)} venceu!</b></div><button class="primary-button" id="nante-restart">${state.language==='pt'?'Nova partida':'New game'} ↻</button>`;}
   else if(nanteState.pendingBonus){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'BÓNUS DE CAPTURA':'CAPTURE BONUS'}</span><b>+20 ${state.language==='pt'?'casas':'spaces'}</b><small>${state.language==='pt'?'Toca numa das tuas peças iluminadas.':'Tap one of your highlighted pieces.'}</small></div>`;}
   else if(!humanTurn){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'A JOGAR':'PLAYING'}</span><b>${nantePlayerName(player)} · ${state.language==='pt'?'computador':'computer'}</b><small>${state.language==='pt'?'Aguarda a jogada…':'Thinking…'}</small></div><div class="nante-dice">${dice?dice.map((v,i)=>`<span class="nante-die die-3d ${nanteState.usedDice[i]?'used':''}">${nanteDieFace(v)}</span>`).join(''):`<span class="nante-die die-3d ${nanteRolling?'rolling':''}">${nanteDieFace(5)}</span><span class="nante-die die-3d ${nanteRolling?'rolling':''}">${nanteDieFace(5)}</span>`}</div><div class="nante-ai-indicator"><i></i><i></i><i></i></div>`;}
