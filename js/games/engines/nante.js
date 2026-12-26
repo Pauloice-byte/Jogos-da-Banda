@@ -9,10 +9,10 @@ export const FINISH_STEPS = 9;
 export const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 export const SECTION_LABELS = ["FICHA", "16", "17", "18", "19", "F", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F", "11", "12", "13", "14"];
 export const PLAYERS = [
-  { id: "blue", name: "Azul", nameEn: "Blue", start: 0, home: [3, 3] },
-  { id: "green", name: "Verde", nameEn: "Green", start: 20, home: [3, 15] },
-  { id: "yellow", name: "Amarelo", nameEn: "Yellow", start: 40, home: [15, 15] },
-  { id: "red", name: "Vermelho", nameEn: "Red", start: 60, home: [15, 3] }
+  { id: "blue", name: "Azul", nameEn: "Blue", start: 5, home: [3, 3] },
+  { id: "green", name: "Verde", nameEn: "Green", start: 25, home: [3, 15] },
+  { id: "yellow", name: "Amarelo", nameEn: "Yellow", start: 45, home: [15, 15] },
+  { id: "red", name: "Vermelho", nameEn: "Red", start: 65, home: [15, 3] }
 ];
 export const TRACK = [
   [1,11],[1,12],[2,12],[3,12],[4,12],[5,12],[6,12],[7,12],[8,12],[9,12],[10,12],[10,13],[10,14],[10,15],[10,16],[10,17],[10,18],[10,19],[10,20],[10,21],
