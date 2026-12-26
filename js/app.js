@@ -5,6 +5,7 @@ import { isSupabaseReady } from "./supabase-client.js";
 import { games, getGame } from "./games/registry.js";
 import { createSuecaState, playSuecaCard, chooseSuecaAiCard, getSuecaCardLabel, getLegalSuecaCards } from "./games/engines/sueca.js";
 import { createDamaState, getDamaLegalMoves, applyDamaMove, chooseDamaAiMove } from "./games/engines/dama.js";
+import { createNanteState, rollNanteDice, useNanteDie, combineNanteDice, passNanteDie, applyNanteBonus, getNanteLegalPieces, getNanteCurrentPlayer, getPiecePosition, TRACK, TRACK_LENGTH, SAFE_INDICES, FICHA_INDICES, SECTION_LABELS, FINISH_LANES, ROMAN_NUMERALS, PLAYERS, BASE_POSITIONS } from "./games/engines/nante.js";
 import { showModal, hideModal, bindModalClose } from "./ui/navigation.js";
 import { toast } from "./ui/notifications.js";
 
@@ -19,6 +20,8 @@ let suecaAudioContext = null;
 let suecaDealSoundTimer = null;
 let damaState = null;
 let damaAiTimer = null;
+let nanteState = null;
+let nanteRolling = false;
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const translations = {
@@ -34,10 +37,17 @@ function renderLanguage() {
   $("profile-language-value").textContent = t("language");
   const suecaStatus = state.language === "pt" ? "JOGÁVEL" : "PLAYABLE";
   const suecaCatalogStatus = state.language === "pt" ? "JOGÁVEL AGORA" : "PLAY NOW";
+  const nanteStatus = state.language === "pt" ? "JOGÁVEL" : "PLAYABLE";
+  const nanteCatalogStatus = state.language === "pt" ? "JOGÁVEL AGORA" : "PLAY NOW";
   const rowStatus = document.querySelector('[data-game="sueca"] .game-state');
   const catalogStatus = document.querySelector('[data-game="sueca"] .catalog-meta em');
   if (rowStatus) rowStatus.textContent = suecaStatus;
   if (catalogStatus) catalogStatus.textContent = suecaCatalogStatus;
+  const nanteRowStatus = document.querySelector('[data-game="nante"] .game-state');
+  const nanteCatalog = document.querySelector('[data-game="nante"] .catalog-meta em');
+  if (nanteRowStatus) nanteRowStatus.textContent = nanteStatus;
+  if (nanteCatalog) nanteCatalog.textContent = nanteCatalogStatus;
+  if (nanteState) renderNante();
 }
 function renderAuth() {
   const user = state.user;
@@ -74,6 +84,7 @@ function openAuth(mode = "login") {
 function showGame(gameId) {
   const game = getGame(gameId);
   if (!game) return;
+  if (gameId === "nante") { state.selectedGame = game; startNante(); return; }
   if (gameId === "sueca") { state.selectedGame = game; startSueca(); return; }
   if (gameId === "dama") { state.selectedGame = game; startDama(); return; }
   state.selectedGame = game;
@@ -226,6 +237,130 @@ function runSuecaAi() {
   }, 2000);
 }
 
+
+
+function startNante(){
+  nanteState=createNanteState(); nanteRolling=false; hideModal("game-modal");
+  renderNante(); showModal("nante-modal");
+}
+function nantePlayerName(player){return state.language==='pt'?player.name:player.nameEn;}
+function nanteTranslateMessage(message){
+  if(state.language==='pt')return message;
+  const player=getNanteCurrentPlayer(nanteState);
+  const known={
+    'O primeiro seis de cada jogador coloca duas peças em jogo.':'A first six brings two pieces into play.',
+    'Primeiro seis! Duas peças entram em jogo. Usa o outro dado.':'First six! Two pieces enter the board. Use the other die.',
+    'Movimento realizado.':'Move completed.',
+    'Peça chegou à FICHA!':'Piece reached FICHA!',
+    'Bónus de 20 aplicado.':'20-space bonus applied.',
+    'Não existe movimento possível com este dado.':'There is no legal move with this die.'
+  };
+  if(known[message])return known[message];
+  if(message.startsWith('Dados: '))return message.replace('Dados: ','Dice: ').replace(' e ',' and ');
+  if(message.startsWith('É a vez de '))return `It is ${nantePlayerName(player)}'s turn.`;
+  if(message.startsWith('Captura!'))return message.replace('Captura!','Capture!').replace('peça(s). Escolhe uma peça para o bónus de 20.','piece(s). Choose a piece for the 20-space bonus.');
+  if(message.startsWith('Nova captura!'))return 'Another capture! You earn another 20-space bonus.';
+  if(message.includes('venceu!'))return `${nantePlayerName(player)} wins!`;
+  return message;
+}
+function nanteBuildBoard(){
+  const host=$("nante-game-ui");
+  host.innerHTML=`<div class="nante-player-strip" id="nante-player-strip"></div><div class="nante-board-frame"><div class="nante-board" id="nante-board"></div></div><div class="nante-controls" id="nante-controls"></div><div class="nante-message" id="nante-message" aria-live="polite"></div><div class="nante-choice-layer hidden" id="nante-choice-layer"><div class="nante-choice-card"><span class="overline" id="nante-choice-kicker">ESCOLHE A TUA JOGADA</span><h3 id="nante-choice-title">Escolhe uma peça</h3><div id="nante-choice-options"></div><button class="secondary-button" id="nante-choice-cancel">Cancelar</button></div></div>`;
+  const board=$("nante-board");
+  TRACK.forEach(([r,c],index)=>{
+    const cell=document.createElement('div');
+    const label=SECTION_LABELS[index%20], safe=SAFE_INDICES.includes(index), ficha=FICHA_INDICES.includes(index);
+    cell.className=`nante-cell track-cell ${safe?'safe-cell':''} ${ficha?'ficha-cell':''} ${(r===10||r===12)?'label-rotated':''}`;
+    cell.style.gridRow=`${r+1}`;cell.style.gridColumn=`${c+1}`;cell.dataset.nanteCell=`${r},${c}`;cell.dataset.trackIndex=index;
+    const span=document.createElement('span');span.className='nante-cell-label';span.textContent=label;cell.append(span);
+    const layer=document.createElement('div');layer.className='nante-piece-layer';cell.append(layer);board.append(cell);
+  });
+  Object.entries(FINISH_LANES).forEach(([id,lane])=>lane.forEach(([r,c],i)=>{
+    const cell=document.createElement('div');cell.className=`nante-cell nante-finish-cell finish-${id} ${(id==='green'||id==='red')?'label-rotated':''}`;cell.style.gridRow=`${r+1}`;cell.style.gridColumn=`${c+1}`;cell.dataset.nanteCell=`${r},${c}`;
+    const span=document.createElement('span');span.className='nante-cell-label';span.textContent=ROMAN_NUMERALS[i];cell.append(span);
+    const layer=document.createElement('div');layer.className='nante-piece-layer';cell.append(layer);board.append(cell);
+  }));
+  PLAYERS.forEach(player=>{
+    const home=document.createElement('section');home.className=`nante-home home-${player.id}`;const [r,c]=player.home;home.style.gridRow=`${r+1} / span 5`;home.style.gridColumn=`${c+1} / span 5`;
+    home.innerHTML=`<b>${nantePlayerName(player).toUpperCase()}</b><small>BASE</small><div class="nante-home-pieces" data-nante-home="${player.id}"></div>`;board.append(home);
+  });
+  const centre=document.createElement('div');centre.className='nante-centre';centre.style.gridRow='12';centre.style.gridColumn='12';centre.innerHTML='<span class="nante-centre-flag">🇦🇴</span><b>NANTE</b><small>NÃO TE ERRITES</small><div class="nante-finished-pieces"></div>';board.append(centre);
+  $("nante-choice-cancel").addEventListener('click',()=>$("nante-choice-layer").classList.add('hidden'));
+}
+function nantePieceMarkup(player,piece){return `<button type="button" class="nante-piece ${player.id}" data-nante-piece="${piece.id}" data-nante-player="${player.id}" aria-label="${nantePlayerName(player)} — peça ${piece.id+1}"><i></i></button>`;}
+function nanteRenderTokens(){
+  const board=$("nante-board");if(!board)return;
+  board.querySelectorAll('.nante-piece').forEach(el=>el.remove());
+  for(const player of nanteState.players){for(const piece of player.pieces){const temp=document.createElement('div');temp.innerHTML=nantePieceMarkup(player,piece);const token=temp.firstElementChild;
+    if(piece.finished){board.querySelector('.nante-finished-pieces')?.append(token);continue;}
+    if(piece.progress<0){const home=board.querySelector(`[data-nante-home="${player.id}"]`);const base=BASE_POSITIONS[player.id][piece.id];token.style.gridRow=String(base[0]-player.home[0]+1);token.style.gridColumn=String(base[1]-player.home[1]+1);home?.append(token);continue;}
+    const pos=getPiecePosition(player,piece);if(!pos)continue;board.querySelector(`[data-nante-cell="${pos[0]},${pos[1]}"] .nante-piece-layer`)?.append(token);
+  }}
+}
+function nanteShowChoices(title,items,onChoose,kicker='ESCOLHE A TUA JOGADA'){
+  $("nante-choice-kicker").textContent=state.language==='pt'?kicker:(kicker==='ESCOLHE A TUA JOGADA'?'CHOOSE YOUR MOVE':kicker==='PERCURSO'?'ROUTE':'CAPTURE BONUS');$("nante-choice-title").textContent=state.language==='en'?title.replace('Escolhe o percurso','Choose your route').replace('Que peça queres mover com o dado','Which piece do you want to move with die').replace('Que peça vai avançar','Which piece will move').replace('casas?','spaces?').replace('Escolhe uma peça para o bónus de 20','Choose a piece for the 20-space bonus'):title;
+  const host=$("nante-choice-options");host.innerHTML='';
+  items.forEach(item=>{const button=document.createElement('button');button.type='button';button.className='nante-choice-option';button.textContent=state.language==='en'?item.label.replace('Peça','Piece').replace('Casa','Space').replace('Finalizada','Finished'):item.label;button.addEventListener('click',()=>{$("nante-choice-layer").classList.add('hidden');onChoose(item.value);});host.append(button);});
+  $("nante-choice-layer").classList.remove('hidden');
+}
+function nanteSelectRoute(piece,value,callback){
+  const total=piece.progress+value;
+  if(piece.progress>=0&&piece.progress<TRACK_LENGTH&&total>=TRACK_LENGTH&&total<=TRACK_LENGTH+8){
+    nanteShowChoices(state.language==='pt'?'Escolhe o percurso':'Choose your route',[{label:state.language==='pt'?'Continuar a volta':'Continue around the track',value:'circuit'},{label:state.language==='pt'?'Entrar no percurso final':'Enter the finish lane',value:'finish'}],callback,'PERCURSO');
+  }else callback('circuit');
+}
+function nanteHandleError(error){toast(error.message||'Não foi possível realizar esta jogada.');}
+function nanteUseDie(index){
+  if(!nanteState?.dice||nanteRolling||nanteState.pendingBonus)return;
+  const value=nanteState.dice[index];if(nanteState.usedDice[index])return;
+  const legal=getNanteLegalPieces(nanteState,value);
+  if(!legal.length){nanteState=passNanteDie(nanteState,index);renderNante();return;}
+  nanteShowChoices(`Que peça queres mover com o dado ${index+1}?`,legal.map(p=>({label:`Peça ${p.id+1}${p.progress<0?' · Base':p.finished?' · Finalizada':` · Casa ${p.progress+1}`}`,value:p.id})),pieceId=>{
+    const piece=getNanteCurrentPlayer(nanteState).pieces.find(p=>p.id===pieceId);
+    nanteSelectRoute(piece,value,route=>{try{nanteState=useNanteDie(nanteState,index,pieceId,route);renderNante();}catch(e){nanteHandleError(e);}});
+  });
+}
+function nanteCombineDice(){
+  if(!nanteState?.dice||nanteState.usedDice.some(Boolean)||nanteState.pendingBonus)return;
+  const value=nanteState.dice[0]+nanteState.dice[1];
+  const legal=getNanteLegalPieces(nanteState,value).filter(p=>p.progress>=0);
+  if(!legal.length){toast('Nenhuma peça pode usar a soma dos dados.');return;}
+  nanteShowChoices(`Que peça vai avançar ${value} casas?`,legal.map(p=>({label:`Peça ${p.id+1} · Casa ${p.progress+1}`,value:p.id})),pieceId=>{
+    const piece=getNanteCurrentPlayer(nanteState).pieces.find(p=>p.id===pieceId);
+    nanteSelectRoute(piece,value,route=>{try{nanteState=combineNanteDice(nanteState,pieceId,route);renderNante();}catch(e){nanteHandleError(e);}});
+  });
+}
+function nanteChooseBonus(){
+  if(!nanteState?.pendingBonus)return;
+  const player=getNanteCurrentPlayer(nanteState),active=player.pieces.filter(p=>p.progress>=0&&p.progress<TRACK_LENGTH&&!p.finished);
+  if(!active.length){toast('Não há peças no percurso principal para receber o bónus.');return;}
+  nanteShowChoices(`Escolhe uma peça para o bónus de 20${nanteState.bonusQueue>1?` (${nanteState.bonusQueue} por aplicar)`:''}.`,active.map(p=>({label:`Peça ${p.id+1} · Casa ${p.progress+1}`,value:p.id})),pieceId=>{try{nanteState=applyNanteBonus(nanteState,pieceId);renderNante();}catch(e){nanteHandleError(e);}},'BÓNUS DE CAPTURA');
+}
+async function nanteLaunchDice(){
+  if(!nanteState||nanteState.dice||nanteRolling||nanteState.phase!=='playing')return;
+  nanteRolling=true;renderNante();const values=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
+  document.querySelectorAll('#nante-dice .nante-die').forEach(d=>d.classList.add('rolling'));
+  await new Promise(resolve=>setTimeout(resolve,650));
+  try{nanteState=rollNanteDice(nanteState,values);}catch(e){nanteHandleError(e);}finally{nanteRolling=false;renderNante();}
+}
+function renderNante(){
+  if(!nanteState)return;
+  if(!$("nante-board"))nanteBuildBoard();
+  const player=getNanteCurrentPlayer(nanteState),isOver=nanteState.phase==='finished';
+  $("nante-player-strip").innerHTML=nanteState.players.map(p=>`<div class="nante-player-chip ${p.id} ${p.id===player.id&&!isOver?'active':''}"><i></i><span><b>${nantePlayerName(p)}</b><small>${p.pieces.filter(x=>x.finished).length}/3 ${state.language==='pt'?'finalizadas':'finished'}</small></span></div>`).join('');
+  nanteRenderTokens();
+  const dice=nanteState.dice;
+  const rollLabel=state.language==='pt'?'Lançar os dados':'Roll dice';
+  let controls='';
+  if(isOver){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'PARTIDA TERMINADA':'GAME OVER'}</span><b>${state.language==='pt'?`${nantePlayerName(player)} venceu!`:`${nantePlayerName(player)} wins!`}</b><small>${state.language==='pt'?'Todas as três peças chegaram à FICHA.':'All three pieces reached FICHA.'}</small></div><button class="primary-button" id="nante-restart">${state.language==='pt'?'Nova partida':'New game'} ↻</button>`;}
+  else if(nanteState.pendingBonus){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'BÓNUS DE CAPTURA':'CAPTURE BONUS'}</span><b>${nantePlayerName(player)} · +20 ${state.language==='pt'?'casas':'spaces'}</b><small>${state.language==='pt'?'Escolhe uma peça para avançar.':'Choose a piece to move.'}</small></div><button class="primary-button" id="nante-bonus">${state.language==='pt'?'Escolher peça':'Choose piece'}</button>`;}
+  else if(!dice){controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'VEZ DE JOGAR':'CURRENT TURN'}</span><b>${nantePlayerName(player)}</b><small>${state.language==='pt'?'Lança os dois dados.':'Roll both dice.'}</small></div><div class="nante-dice" id="nante-dice"><span class="nante-die">–</span><span class="nante-die">–</span></div><button class="primary-button" id="nante-roll" ${nanteRolling?'disabled':''}>${rollLabel} <b>↗</b></button>`;}
+  else{
+    controls=`<div class="nante-turn-copy"><span class="overline">${state.language==='pt'?'VEZ DE JOGAR':'CURRENT TURN'} · ${nantePlayerName(player).toUpperCase()}</span><b>${state.language==='pt'?'Escolhe como usar os dados':'Choose how to use the dice'}</b><small>${nanteTranslateMessage(nanteState.message)}</small></div><div class="nante-dice" id="nante-dice"><span class="nante-die ${nanteState.usedDice[0]?'used':''}">${dice[0]}</span><span class="nante-die ${nanteState.usedDice[1]?'used':''}">${dice[1]}</span></div><div class="nante-action-buttons"><button class="secondary-button" id="nante-use-one" ${nanteState.usedDice[0]?'disabled':''}>${state.language==='pt'?'Usar dado 1':'Use die 1'}</button><button class="secondary-button" id="nante-use-two" ${nanteState.usedDice[1]?'disabled':''}>${state.language==='pt'?'Usar dado 2':'Use die 2'}</button><button class="secondary-button" id="nante-combine" ${nanteState.usedDice.some(Boolean)?'disabled':''}>${state.language==='pt'?'Juntar dados':'Combine dice'}</button></div>`;
+  }
+  $("nante-controls").innerHTML=controls;$("nante-message").textContent=nanteTranslateMessage(nanteState.message);
+  $("nante-roll")?.addEventListener('click',nanteLaunchDice);$("nante-use-one")?.addEventListener('click',()=>nanteUseDie(0));$("nante-use-two")?.addEventListener('click',()=>nanteUseDie(1));$("nante-combine")?.addEventListener('click',nanteCombineDice);$("nante-bonus")?.addEventListener('click',nanteChooseBonus);$("nante-restart")?.addEventListener('click',startNante);if($("nante-new-game")){ $("nante-new-game").textContent=state.language==='pt'?'Nova partida ↻':'New game ↻'; $("nante-new-game").onclick=startNante; }if($("nante-choice-cancel"))$("nante-choice-cancel").textContent=state.language==='pt'?'Cancelar':'Cancel';
+}
 
 function startDama(){
   if(damaAiTimer) clearTimeout(damaAiTimer);
