@@ -25,11 +25,13 @@ export const TRACK = [
 ];
 export const SAFE_INDICES = [5,15,25,35,45,55,65,75];
 export const FICHA_INDICES = [0,20,40,60];
+// Each lane starts immediately to the RIGHT of that player's own entry FICHA.
+// Coordinates are ordered I → IX, moving from the outer edge toward the centre.
 export const FINISH_LANES = {
-  blue:[[2,11],[3,11],[4,11],[5,11],[6,11],[7,11],[8,11],[9,11],[10,11]],
-  green:[[11,20],[11,19],[11,18],[11,17],[11,16],[11,15],[11,14],[11,13],[11,12]],
-  yellow:[[20,11],[19,11],[18,11],[17,11],[16,11],[15,11],[14,11],[13,11],[12,11]],
-  red:[[11,2],[11,3],[11,4],[11,5],[11,6],[11,7],[11,8],[11,9],[11,10]]
+  blue:[[11,2],[11,3],[11,4],[11,5],[11,6],[11,7],[11,8],[11,9],[11,10]],
+  green:[[2,11],[3,11],[4,11],[5,11],[6,11],[7,11],[8,11],[9,11],[10,11]],
+  yellow:[[11,20],[11,19],[11,18],[11,17],[11,16],[11,15],[11,14],[11,13],[11,12]],
+  red:[[20,11],[19,11],[18,11],[17,11],[16,11],[15,11],[14,11],[13,11],[12,11]]
 };
 export const BASE_POSITIONS = {
   blue:[[3,3],[3,5],[5,4]], green:[[3,15],[3,17],[5,16]],
@@ -91,6 +93,11 @@ export function executeNanteMovement(players,player,piece,value,route="circuit")
   }
   const total=piece.progress+value;
   if(route==='finish'){
+    // The branch is offered one square before the large FICHA: rolls that
+    // pass the 16 circuit square enter the player's own lane at I.
+    if(piece.progress===FINISH_ENTRY_PROGRESS-1&&total>FINISH_ENTRY_PROGRESS+1){
+      piece.route='finish';piece.progress=FINISH_LANE_FIRST_PROGRESS;piece.finished=false;result.moved=true;return result;
+    }
     if(piece.progress!==FINISH_ENTRY_PROGRESS||total>FINISH_COMPLETE_PROGRESS){result.blocked=true;return result;}
     piece.route='finish';piece.progress=total;piece.finished=total===FINISH_COMPLETE_PROGRESS;result.moved=true;return result;
   }
@@ -111,7 +118,8 @@ function validateRoute(player,piece,value,route){
     if(piece.progress+value>FINISH_COMPLETE_PROGRESS)throw new Error('O resultado ultrapassa a casa X.');
     return;
   }
-  if(piece.progress!==FINISH_ENTRY_PROGRESS)throw new Error('Só podes entrar no percurso final a partir da FICHA grande.');
+  if(piece.progress===FINISH_ENTRY_PROGRESS-1&&piece.progress+value>FINISH_ENTRY_PROGRESS+1)return;
+  if(piece.progress!==FINISH_ENTRY_PROGRESS)throw new Error('Só podes entrar no percurso final junto à FICHA grande.');
   if(piece.progress+value>FINISH_COMPLETE_PROGRESS)throw new Error('O resultado ultrapassa a casa X.');
 }
 export function rollNanteDice(state,values){
