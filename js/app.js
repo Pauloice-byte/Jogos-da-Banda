@@ -17,6 +17,8 @@ let installPromptBusy = false;
 let suecaState = null;
 let burroState = null;
 let burroAiTimer = null;
+let burroIsDealing = false;
+let burroDealSoundTimer = null;
 let suecaAiTimer = null;
 let suecaIsDealing = false;
 let suecaAudioContext = null;
@@ -213,7 +215,7 @@ function renderSueca() {
     ? `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "FIM DA RONDA" : "ROUND COMPLETE"}</span><h3>${s.roundWinner === null ? (state.language === "pt" ? "Empate!" : "It's a draw!") : `${state.language === "pt" ? "Ronda ganha por" : "Round won by"} ${s.roundWinner === 0 ? (state.language === "pt" ? "a tua equipa" : "your team") : (state.language === "pt" ? "os adversários" : "the opponents")}`}</h3><p>${state.language === "pt" ? "Pontos das cartas" : "Card points"}: <b>${points[0]} – ${points[1]}</b></p><button class="primary-button" id="sueca-next-round">${state.language === "pt" ? "Próxima ronda" : "Next round"} <b>→</b></button></div>`
     : s.phase === "match_end"
       ? `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "PARTIDA TERMINADA" : "MATCH COMPLETE"}</span><h3>${s.matchWinner === 0 ? (state.language === "pt" ? "Vitória! A tua equipa venceu." : "Victory! Your team wins.") : (state.language === "pt" ? "A outra equipa venceu." : "The other team wins.")}</h3><p>${state.language === "pt" ? "Resultado final" : "Final score"}: <b>${gamePoints[0]} – ${gamePoints[1]}</b></p><button class="primary-button" id="sueca-new-match">${state.language === "pt" ? "Nova partida" : "New match"} <b>↻</b></button></div>` : "";
-  const dealCards = suecaIsDealing ? `<div class="sueca-deal-overlay" aria-label="A baralhar e distribuir as cartas"><div class="deal-deck"><i></i><i></i><i></i><b>♠</b></div>${Array.from({length:40},(_,i)=>`<i class="deal-fly-card deal-to-${i%4}" style="--deal-index:${i}"></i>`).join("")}<strong>${state.language === "pt" ? "A distribuir cartas…" : "Dealing cards…"}</strong></div>` : "";
+  const dealCards = suecaIsDealing ? `<div class="sueca-deal-overlay" aria-label="A baralhar e distribuir as cartas"><div class="deal-deck"><i></i><i></i><i></i><b>♠</b></div>${Array.from({length:40},(_,i)=>`<i class="deal-fly-card deal-to-${i%4}" style="--deal-index:${Math.round(i*39/51)}"></i>`).join("")}<strong>${state.language === "pt" ? "A distribuir cartas…" : "Dealing cards…"}</strong></div>` : "";
 
   const fanOverlap = Math.min(44, (window.innerWidth <= 700 ? 36 : 44) * hand.length / 10);
   $("sueca-game-ui").innerHTML = `
@@ -238,17 +240,31 @@ function burroCardMarkup(card, playable = false) {
 }
 function startBurro(nextRound = false) {
   if (burroAiTimer) clearTimeout(burroAiTimer);
+  if (burroDealSoundTimer) clearInterval(burroDealSoundTimer);
   burroState = nextRound && burroState?.phase === "round_end" ? createBurroState(burroState) : createBurroState(null);
+  burroIsDealing = true;
   hideModal("game-modal");
   renderBurro();
   showModal("burro-modal");
-  runBurroAi();
+  playSuecaSound("shuffle");
+  window.setTimeout(() => {
+    playSuecaSound("deal");
+    burroDealSoundTimer = window.setInterval(() => playSuecaSound("deal"), 205);
+  }, 720);
+  window.setTimeout(() => {
+    if (burroDealSoundTimer) clearInterval(burroDealSoundTimer);
+    burroDealSoundTimer = null;
+    burroIsDealing = false;
+    renderBurro();
+    runBurroAi();
+  }, 2750);
 }
+
 function renderBurro() {
   if (!burroState) return;
   const s = burroState;
   const human = s.players[0];
-  const isHumanTurn = s.phase === "playing" && s.currentPlayer === 0;
+  const isHumanTurn = s.phase === "playing" && s.currentPlayer === 0 && !burroIsDealing;
   const legal = getBurroLegalCards(s, 0);
   const legalIds = new Set(legal.map(card => card.id));
   const needsChupa = isHumanTurn && s.table.length > 0 && legal.length === 0;
@@ -256,34 +272,34 @@ function renderBurro() {
   const played = s.table.map((play, index) => `<div class="trick-play trick-seat-${play.player}">${burroCardMarkup(play.card)}<small>${burroName(play.player)}</small></div>`).join("");
   const seats = [1,2,3].map(playerId => {
     const player = s.players[playerId];
-    return `<div class="sueca-player player-${playerId} ${s.currentPlayer === playerId && s.phase === "playing" ? "is-turn" : ""} ${!player.active ? "burro-eliminated" : ""}"><span class="player-avatar">${burroName(playerId).slice(0,1)}</span><span class="player-copy"><b>${burroName(playerId)}</b><small>${player.active ? `${player.hand.length} ${state.language === "pt" ? "cartas" : "cards"}` : (state.language === "pt" ? "Eliminado" : "Eliminated")}</small><strong class="burro-letters">${player.letters.split("").join(" ") || "&nbsp;"}</strong></span><span class="back-cards">${Array.from({length:Math.min(player.hand.length,13)},()=>'<i></i>').join("")}</span></div>`;
+    return `<div class="sueca-player player-${playerId} ${s.currentPlayer === playerId && s.phase === "playing" ? "is-turn" : ""} ${!player.active ? "burro-eliminated" : ""}"><span class="player-avatar">${burroName(playerId).slice(0,1)}</span><span class="player-copy"><strong class="burro-letters">${player.letters.split("").join(" ") || "&nbsp;"}</strong><b>${burroName(playerId)}</b><small>${player.active ? `${player.hand.length} ${state.language === "pt" ? "cartas" : "cards"}` : (state.language === "pt" ? "Eliminado" : "Eliminated")}</small></span><span class="back-cards">${Array.from({length:Math.min(player.hand.length,13)},()=>'<i></i>').join("")}</span></div>`;
   }).join("");
   const status = s.phase === "playing" ? (s.currentPlayer === 0 ? (state.language === "pt" ? "É a tua vez" : "Your turn") : `${burroName(s.currentPlayer)} ${(state.language === "pt" ? "está a jogar" : "is playing")}`) : (state.language === "pt" ? "Ronda concluída" : "Round complete");
   let result = "";
   if (s.phase === "round_end") {
     const loser = s.players[s.lastRoundLoser];
-    result = `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "FIM DA RONDA" : "ROUND COMPLETE"}</span><h3>${burroName(loser.id)} ${(state.language === "pt" ? "chupou até perder" : "lost this round")}</h3><p>${burroName(loser.id)}: <b class="burro-result-letters">${loser.letters.split("").join(" ")}</b></p><button class="primary-button" id="burro-next-round">${state.language === "pt" ? "Próxima ronda" : "Next round"} <b>→</b></button></div>`;
+    result = `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "FIM DA RONDA" : "ROUND COMPLETE"}</span><h3>${burroName(loser.id)} ${(state.language === "pt" ? "ficou com cartas e perdeu a ronda" : "had cards left and lost the round")}</h3><p>${burroName(loser.id)}: <b class="burro-result-letters">${loser.letters.split("").join(" ")}</b></p><button class="primary-button" id="burro-next-round">${state.language === "pt" ? "Próxima ronda" : "Next round"} <b>→</b></button></div>`;
   } else if (s.phase === "match_end") {
     const winner = s.players[s.matchWinner];
     result = `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "PARTIDA TERMINADA" : "MATCH COMPLETE"}</span><h3>${burroName(winner.id)} ${state.language === "pt" ? "venceu o Burro!" : "wins Burro!"}</h3><p>${state.language === "pt" ? "Último jogador em jogo." : "Last player remaining."}</p><button class="primary-button" id="burro-new-match">${state.language === "pt" ? "Nova partida" : "New match"} <b>↻</b></button></div>`;
   }
-  const fanOverlap = Math.min(43, (window.innerWidth <= 700 ? 35 : 43) * hand.length / 13);
+  const fanOverlap = Math.min(44, (window.innerWidth <= 700 ? 36 : 44) * hand.length / 10);
   $("burro-game-ui").innerHTML = `
     <div class="sueca-scorebar burro-scorebar"><div><small>${state.language === "pt" ? "RONDA" : "ROUND"}</small><b>${s.round} <i>/ ∞</i></b><em>${s.players.filter(p=>p.active).length} ${state.language === "pt" ? "jogadores activos" : "active players"}</em></div><div class="score-divider">BURRO</div><div><small>${state.language === "pt" ? "CARTAS NA MESA" : "CARDS ON TABLE"}</small><b>${s.table.length}</b><em>${s.leadSuit ? `${BURRO_SUITS.find(x=>x.id===s.leadSuit).symbol} ${BURRO_SUITS.find(x=>x.id===s.leadSuit).name}` : (state.language === "pt" ? "Novo jogo" : "New lead")}</em></div></div>
-    <div class="sueca-table-wrap"><div class="sueca-table burro-table"><div class="sueca-table-felt"></div>${seats}<div class="sueca-trick">${played || `<span class="trick-empty">${state.language === "pt" ? "As cartas jogadas aparecem aqui" : "Played cards appear here"}</span>`}</div><div class="sueca-turn">${status}</div></div></div>
-    <div class="burro-human-status"><div><b>${burroName(0)}</b><strong class="burro-letters">${human.letters.split("").join(" ") || "&nbsp;"}</strong></div><small>${human.hand.length} ${state.language === "pt" ? "cartas" : "cards"}</small></div>
+    <div class="sueca-table-wrap"><div class="sueca-table burro-table"><div class="sueca-table-felt"></div>${seats}<div class="sueca-trick">${played || `<span class="trick-empty">${state.language === "pt" ? "As cartas jogadas aparecem aqui" : "Played cards appear here"}</span>`}</div><div class="sueca-turn">${status}</div>${burroIsDealing ? `<div class="sueca-deal-overlay" aria-label="A distribuir as cartas"><div class="deal-deck"><i></i><i></i><i></i><b>♣</b></div>${Array.from({length:52},(_,i)=>`<i class="deal-fly-card deal-to-${i%4}" style="--deal-index:${Math.round(i*39/51)}"></i>`).join("")}<strong>${state.language === "pt" ? "A distribuir cartas…" : "Dealing cards…"}</strong></div>` : ""}</div></div>
+    <div class="burro-human-status"><div><strong class="burro-letters">${human.letters.split("").join(" ") || "&nbsp;"}</strong><b>${burroName(0)}</b></div><small>${human.hand.length} ${state.language === "pt" ? "cartas" : "cards"}</small></div>
     <div class="sueca-hand-head"><b>${state.language === "pt" ? "As tuas cartas" : "Your hand"}</b><small>${hand.length} ${state.language === "pt" ? "cartas" : "cards"}</small></div>
     <div class="sueca-hand ${isHumanTurn && !needsChupa ? "can-play" : ""}" style="--hand-count:${hand.length};--fan-overlap:${fanOverlap}px">${hand.map((card,index)=>burroCardMarkup(card,isHumanTurn && legalIds.has(card.id)).replace('class="sueca-card',`style="--hand-index:${index}" class="sueca-card`)).join("")}</div>
     ${needsChupa ? `<div class="burro-chupa-wrap"><p>${state.language === "pt" ? "Não tens uma carta deste naipe. Recolhe as cartas da mesa." : "You don't have this suit. Collect the cards on the table."}</p><button class="burro-chupa-button" id="burro-chupa">CHUPA</button></div>` : (result || `<div class="sueca-footnote">${state.language === "pt" ? "Segue o naipe da primeira carta. Se não tiveres, tens de CHUPA." : "Follow the first card's suit. If you cannot, you must CHUPA."}</div>`)}
   `;
   $("burro-game-ui").querySelectorAll("[data-burro-card]").forEach(button=>button.addEventListener("click",()=>playHumanBurroCard(button.dataset.burroCard)));
-  $("burro-chupa")?.addEventListener("click",()=>{try{burroState=chupaBurroCards(burroState,0);renderBurro();runBurroAi();}catch(error){toast(error.message);}});
+  $("burro-chupa")?.addEventListener("click",()=>{try{playSuecaSound("play");burroState=chupaBurroCards(burroState,0);renderBurro();runBurroAi();}catch(error){toast(error.message);}});
   $("burro-next-round")?.addEventListener("click",()=>startBurro(true));
   $("burro-new-match")?.addEventListener("click",()=>startBurro(false));
 }
 function playHumanBurroCard(cardId) {
   if (!burroState || burroState.currentPlayer !== 0 || burroState.phase !== "playing") return;
-  try { burroState = playBurroCard(burroState,0,cardId); renderBurro(); runBurroAi(); }
+  try { playSuecaSound("play"); burroState = playBurroCard(burroState,0,cardId); renderBurro(); runBurroAi(); }
   catch(error) { toast(error.message); }
 }
 function runBurroAi() {
@@ -293,6 +309,7 @@ function runBurroAi() {
     if (!burroState || burroState.phase !== "playing" || burroState.currentPlayer === 0) return;
     const player = burroState.currentPlayer;
     const action = chooseBurroAiAction(burroState,player);
+    playSuecaSound("play");
     burroState = action.type === "chupa" ? chupaBurroCards(burroState,player) : playBurroCard(burroState,player,action.cardId);
     if (action.type === "chupa") toast(`${burroName(player)} chupou!`);
     renderBurro(); runBurroAi();
