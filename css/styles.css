@@ -817,12 +817,105 @@
 .burro-modal .burro-eliminated .burro-letters{color:#ff7777;text-decoration:line-through}
 .burro-modal .burro-scorebar .score-divider{font-size:11px;color:var(--lime)}
 .burro-human-status{display:flex;align-items:center;justify-content:space-between;margin:12px 2px 0;padding:8px 11px;border:1px solid #d4f36a30;border-radius:11px;background:#d4f36a0a}
-.burro-human-status>div{display:flex;align-items:center;gap:12px}.burro-human-status>b,.burro-human-status>div>b{font:800 10px Manrope}.burro-human-status>small{font-size:9px;color:var(--muted)}
+.burro-human-status>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.burro-human-status>b,.burro-human-status>div>b{font:800 10px Manrope}.burro-human-status>small{font-size:9px;color:var(--muted)}
 .burro-chupa-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding:10px 12px;border:1px solid #f0b94b55;border-radius:13px;background:#f0b94b12}
 .burro-chupa-wrap p{margin:0;color:#f4d69a;font-size:9px;line-height:1.45}
 .burro-chupa-button{flex:0 0 auto;min-width:112px;padding:12px 20px;border:0;border-radius:11px;background:#f0b94b;color:#35240a;font:900 13px Manrope;letter-spacing:1.5px;box-shadow:0 5px 18px #f0b94b33;cursor:pointer}
 .burro-chupa-button:active{transform:scale(.97)}
 .burro-result-letters{color:var(--lime);letter-spacing:3px}
-.burro-modal .sueca-hand{height:clamp(105px,18vh,150px);min-height:clamp(105px,18vh,150px);justify-content:center;align-items:flex-start;gap:0;padding:8px 5px 0;overflow-x:auto;overflow-y:hidden}.burro-modal .sueca-hand .sueca-card{width:clamp(42px,6vw,56px);height:clamp(62px,9vw,80px);margin-left:calc(-1 * var(--fan-overlap,29px));flex:0 0 auto}.burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}.burro-modal .sueca-hand .sueca-card.is-playable{outline:2px solid #d4f36a;outline-offset:1px;box-shadow:0 0 0 3px #d4f36a22,0 8px 17px #0007;cursor:pointer}
-.burro-modal .sueca-hand .sueca-card:not(.is-playable){opacity:.62}
-@media(max-width:700px){.burro-modal .sueca-hand{height:clamp(94px,16vh,126px);min-height:clamp(94px,16vh,126px);padding:6px 3px 0}.burro-modal .sueca-hand .sueca-card{width:clamp(42px,12vw,53px);height:clamp(62px,17vw,76px);margin-left:calc(-1 * var(--fan-overlap,27px))}.burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}.burro-modal .burro-table{height:292px}.burro-modal .burro-human-status{margin-top:8px;padding:6px 8px}.burro-modal .burro-chupa-wrap{padding:8px;gap:7px}.burro-chupa-button{min-width:92px;padding:11px 14px}.burro-modal .burro-letters{font-size:8px;letter-spacing:1.5px}}
+.burro-modal .burro-human-status{margin-top:12px}.burro-modal .burro-chupa-wrap{margin-top:9px}.burro-modal .burro-letters{font-size:9px;letter-spacing:2px}
+@media(max-width:700px){.burro-modal .burro-human-status{margin-top:8px;padding:6px 8px}.burro-modal .burro-chupa-wrap{padding:8px;gap:7px}.burro-chupa-button{min-width:92px;padding:11px 14px}.burro-modal .burro-letters{font-size:8px;letter-spacing:1.5px}}
+
+
+/* Burro uses the exact Sueca table, seat placement and card dimensions. */
+#burro-modal.modal-backdrop{padding:0;place-items:stretch;background:#06110d;backdrop-filter:none}
+#burro-modal .sueca-modal{width:100%;height:100dvh;max-height:100dvh;max-width:none;border:0;border-radius:0;padding:clamp(12px,2vw,26px) clamp(12px,3vw,38px) calc(12px + env(safe-area-inset-bottom));overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#173b2b 0,#10251d 62%,#0b1712 100%);box-shadow:none;display:flex;flex-direction:column}
+#burro-modal .sueca-heading{flex:0 0 auto;margin-bottom:10px;padding-right:42px}
+#burro-modal .sueca-heading h2{font-size:clamp(22px,3vw,30px)}
+#burro-modal #burro-game-ui{flex:1;min-height:0;display:flex;flex-direction:column;gap:0}
+#burro-modal .sueca-scorebar{flex:0 0 auto;max-width:680px;width:100%;align-self:center;margin:0 auto 10px;padding:8px 18px;background:#06150f99;border-color:#d7e8d21b}
+#burro-modal .sueca-scorebar b{font-size:clamp(21px,3vw,28px)}
+#burro-modal .sueca-table-wrap{flex:1 1 auto;min-height:300px;padding:9px;border-radius:28px;background:linear-gradient(145deg,#79583d,#3e2d20 48%,#8d6947);border:1px solid #c9a47766;box-shadow:0 18px 50px #0005}
+#burro-modal .sueca-table{height:100%;min-height:300px;border:8px solid #4d3928;border-radius:23px;background:radial-gradient(ellipse at 50% 44%,#327452 0,#205b3d 47%,#123d29 100%);box-shadow:inset 0 0 0 2px #c7a06b66,inset 0 0 90px #061c11a8,0 3px 8px #0005}
+#burro-modal .sueca-table-felt{inset:22px;border:1px solid #e1f2e326;border-radius:48%;box-shadow:inset 0 0 60px #061d1238}
+#burro-modal .sueca-player{min-width:150px;gap:10px;padding:9px 12px;border-radius:15px;background:#081d15e8;border:1px solid #d9ead42a;box-shadow:0 9px 24px #0004}
+#burro-modal .player-avatar{width:36px;height:36px;border-radius:12px;font-size:14px}
+#burro-modal .sueca-player b{font-size:12px}
+#burro-modal .sueca-player small{font-size:9px}
+#burro-modal .player-1{left:clamp(14px,4vw,54px);right:auto;top:50%;transform:translateY(-50%)}
+#burro-modal .player-2{left:50%;top:clamp(14px,3vh,28px);transform:translateX(-50%)}
+#burro-modal .player-3{right:clamp(14px,4vw,54px);left:auto;top:50%;transform:translateY(-50%)}
+#burro-modal .sueca-player.is-turn{border-color:#d4f36a;box-shadow:0 0 0 3px #d4f36a32,0 9px 24px #0005}
+#burro-modal .back-cards{display:flex;align-items:center;margin-left:8px}
+#burro-modal .back-cards i{display:block;width:9px;height:21px;margin-left:-5px;border:1px solid #d9e6d5;border-radius:2px;background:repeating-linear-gradient(45deg,#244d3b,#244d3b 3px,#d8e4d5 3px,#d8e4d5 4px);transform:rotate(8deg)}
+#burro-modal .sueca-trunfo{right:clamp(14px,4vw,54px);top:clamp(14px,3vh,28px);gap:9px;padding:8px 11px;border-radius:13px}
+#burro-modal .sueca-trunfo>small{font-size:9px}
+#burro-modal .sueca-trunfo>b{font-size:11px}
+#burro-modal .sueca-trunfo .sueca-card{width:48px;height:68px}
+#burro-modal .sueca-trunfo .card-corner{font-size:10px;left:5px;top:4px}
+#burro-modal .sueca-trunfo .card-corner i{font-size:10px}
+#burro-modal .sueca-trunfo .card-center{font-size:26px}
+#burro-modal .sueca-trick{width:min(58%,560px);height:min(56%,330px);top:53%;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+#burro-modal .trick-seat-0{grid-column:2;grid-row:3}
+#burro-modal .trick-seat-1{grid-column:1;grid-row:2}
+#burro-modal .trick-seat-2{grid-column:2;grid-row:1}
+#burro-modal .trick-seat-3{grid-column:3;grid-row:2}
+#burro-modal .trick-play{gap:5px}
+#burro-modal .trick-play small{font-size:10px}
+#burro-modal .sueca-card{width:clamp(64px,7.2vw,94px);height:clamp(91px,10.2vw,132px);border:1px solid #fff;border-radius:9px;background:linear-gradient(145deg,#fff,#f0efe7 72%,#deded5);box-shadow:0 7px 17px #06140d77,inset 0 0 0 1px #c7c7be;color:#151a18}
+#burro-modal .card-corner{left:7px;top:6px;font:900 clamp(14px,1.5vw,19px)/.95 Georgia,serif;gap:2px}
+#burro-modal .card-corner i{font-size:clamp(14px,1.5vw,19px)}
+#burro-modal .card-center{font-size:clamp(38px,4vw,54px);text-shadow:0 1px #fff}
+#burro-modal .card-corner-bottom{left:auto;top:auto;right:7px;bottom:6px}
+#burro-modal .trick-play .sueca-card{width:clamp(58px,6vw,78px);height:clamp(82px,8.5vw,110px)}
+#burro-modal .trick-play .card-corner{font-size:13px}
+#burro-modal .trick-play .card-corner i{font-size:13px}
+#burro-modal .trick-play .card-center{font-size:34px}
+#burro-modal .sueca-turn{bottom:clamp(12px,3vh,28px);font-size:11px;padding:9px 16px;background:#092519ed;border-color:#d7ead533}
+#burro-modal .sueca-hand-head{flex:0 0 auto;margin:12px 4px 3px}
+#burro-modal .sueca-hand-head b{font-size:13px}
+#burro-modal .sueca-hand-head small{font-size:11px}
+#burro-modal .sueca-hand{flex:0 0 auto;width:100%;min-height:clamp(105px,18vh,150px);height:clamp(105px,18vh,150px);justify-content:center;align-items:flex-start;gap:0;padding:8px 8px 0;overflow:visible;isolation:isolate}
+#burro-modal .sueca-hand .sueca-card{width:clamp(54px,7.2vw,88px);height:clamp(78px,10.2vw,120px);margin-left:clamp(-43px,-9vw,-29px);flex:0 1 auto;min-width:0;box-shadow:0 7px 15px #0007;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s;animation:hand-card-arrive .38s both;animation-delay:calc(var(--hand-index,0)*24ms)}
+#burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}
+#burro-modal .sueca-hand .card-corner{left:5px;top:5px;font-size:clamp(11px,1.4vw,16px)}
+#burro-modal .sueca-hand .card-corner i{font-size:clamp(11px,1.4vw,16px)}
+#burro-modal .sueca-hand .card-center{font-size:clamp(29px,3.6vw,43px)}
+#burro-modal .sueca-hand .card-corner-bottom{left:auto;top:auto;right:5px;bottom:5px}
+#burro-modal .sueca-hand.can-play .sueca-card.is-playable:hover,#burro-modal .sueca-hand.can-play .sueca-card.is-playable:focus-visible{transform:translateY(-15px) scale(1.06);z-index:20;box-shadow:0 15px 26px #0009;outline:2px solid #d4f36a;outline-offset:1px}
+#burro-modal .sueca-footnote{flex:0 0 auto;font-size:10px;padding:5px 0}
+#burro-modal .sueca-result{flex:0 0 auto;margin-top:8px;padding:12px}
+#burro-modal .sueca-result h3{font-size:17px}
+#burro-modal .sueca-result p{font-size:10px}
+.trick-play .sueca-card{animation:card-land .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes card-land{from{opacity:0;transform:translateY(24px) rotate(-8deg) scale(.86)}to{opacity:1;transform:translateY(0) rotate(0) scale(1)}}
+@keyframes hand-card-arrive{from{opacity:0;transform:translateY(30px) rotate(-5deg)}to{opacity:1;transform:translateY(0) rotate(0)}}
+.sueca-deal-overlay{position:absolute;z-index:8;inset:0;display:grid;place-items:center;overflow:hidden;border-radius:inherit;background:#06160fc4;backdrop-filter:blur(2px);pointer-events:none}
+.deal-deck{position:absolute;left:50%;top:50%;width:68px;height:96px;transform:translate(-50%,-50%);border:1px solid #f1f2e9;border-radius:8px;background:repeating-linear-gradient(45deg,#315f49,#315f49 5px,#e6e9d9 5px,#e6e9d9 7px);box-shadow:0 8px 20px #0008;display:grid;place-items:center;color:#f5f4e9;font-size:29px}
+.deal-deck i{position:absolute;inset:0;border:1px solid #e5e8da;border-radius:8px;background:repeating-linear-gradient(-45deg,#244c39,#244c39 5px,#dce4d5 5px,#dce4d5 7px);transform:translate(4px,-4px)}
+.deal-deck i:nth-child(2){transform:translate(8px,-8px)}
+.deal-deck b{position:relative;z-index:2;text-shadow:0 2px 5px #000}
+.deal-fly-card{position:absolute;left:50%;top:50%;width:34px;height:48px;border:1px solid #f0f0e7;border-radius:4px;background:repeating-linear-gradient(45deg,#2b6046,#2b6046 4px,#e1e8d9 4px,#e1e8d9 6px);box-shadow:0 4px 9px #0008;opacity:0;animation:deal-flight .78s cubic-bezier(.18,.72,.28,1) both;animation-delay:calc(var(--deal-index)*48ms)}
+.deal-to-0{--deal-x:0px;--deal-y:36vh;--deal-r:0deg}.deal-to-1{--deal-x:-42vw;--deal-y:0px;--deal-r:-18deg}.deal-to-2{--deal-x:0px;--deal-y:-34vh;--deal-r:8deg}.deal-to-3{--deal-x:42vw;--deal-y:0px;--deal-r:18deg}
+@keyframes deal-flight{0%{opacity:0;transform:translate(-50%,-50%) scale(.45) rotate(0)}12%{opacity:1}72%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--deal-x)),calc(-50% + var(--deal-y))) scale(.72) rotate(var(--deal-r))}}
+.sueca-deal-overlay>strong{position:absolute;left:50%;top:calc(50% + 76px);transform:translateX(-50%);font:800 11px Manrope;letter-spacing:.8px;color:#f0f5e9;text-shadow:0 2px 8px #000;white-space:nowrap}
+@media(min-width:900px){#burro-modal .sueca-table-wrap{max-width:1400px;width:100%;align-self:center}#burro-modal .sueca-table{min-height:360px}#burro-modal .sueca-hand{max-width:980px;align-self:center}}
+@media(max-width:700px){#burro-modal .sueca-modal{padding:calc(9px + env(safe-area-inset-top)) 9px calc(8px + env(safe-area-inset-bottom))}#burro-modal .sueca-heading{margin-bottom:7px}#burro-modal .sueca-heading h2{font-size:21px}#burro-modal .sueca-live-pill{padding:6px 8px;font-size:7px}#burro-modal .sueca-scorebar{margin-bottom:7px;padding:6px 12px}#burro-modal .sueca-scorebar small{font-size:7px}#burro-modal .sueca-scorebar b{font-size:20px}#burro-modal .sueca-scorebar em{font-size:8px}#burro-modal .sueca-table-wrap{min-height:275px;padding:5px;border-radius:19px}#burro-modal .sueca-table{min-height:275px;border-width:5px;border-radius:16px}#burro-modal .sueca-table-felt{inset:12px}#burro-modal .sueca-player{min-width:0;max-width:118px;padding:6px 7px;gap:6px;border-radius:11px}#burro-modal .player-avatar{width:28px;height:28px;font-size:11px;border-radius:9px}#burro-modal .sueca-player b{font-size:9px}#burro-modal .sueca-player small{font-size:7px}#burro-modal .player-1{left:8px}#burro-modal .player-3{right:8px}#burro-modal .player-2{top:8px}#burro-modal .back-cards{display:none}#burro-modal .sueca-trunfo{right:8px;top:8px;padding:5px 7px;gap:5px}#burro-modal .sueca-trunfo>small{font-size:7px}#burro-modal .sueca-trunfo>b{font-size:8px}#burro-modal .sueca-trunfo .sueca-card{width:36px;height:51px}#burro-modal .sueca-trunfo .card-corner{font-size:8px}#burro-modal .sueca-trunfo .card-corner i{font-size:8px}#burro-modal .sueca-trunfo .card-center{font-size:20px}#burro-modal .sueca-trick{width:72%;height:54%;top:54%}#burro-modal .trick-play .sueca-card{width:clamp(48px,14vw,66px);height:clamp(68px,19vw,94px)}#burro-modal .trick-play .card-corner{font-size:11px}#burro-modal .trick-play .card-corner i{font-size:11px}#burro-modal .trick-play .card-center{font-size:27px}#burro-modal .trick-play small{font-size:8px}#burro-modal .sueca-turn{bottom:8px;font-size:9px;padding:7px 10px}#burro-modal .sueca-hand-head{margin:8px 2px 1px}#burro-modal .sueca-hand-head b{font-size:11px}#burro-modal .sueca-hand-head small{font-size:9px}#burro-modal .sueca-hand{height:clamp(92px,16vh,125px);min-height:clamp(92px,16vh,125px);padding:6px 3px 0}#burro-modal .sueca-hand .sueca-card{width:clamp(48px,18.7vw,72px);height:clamp(70px,26vw,104px);margin-left:clamp(-38px,-9vw,-26px)}#burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}#burro-modal .sueca-hand .card-corner{font-size:clamp(10px,3.2vw,14px);left:4px;top:4px}#burro-modal .sueca-hand .card-corner i{font-size:clamp(10px,3.2vw,14px)}#burro-modal .sueca-hand .card-center{font-size:clamp(26px,8vw,37px)}#burro-modal .sueca-hand .card-corner-bottom{right:4px;bottom:4px}#burro-modal .sueca-result{margin-top:4px;padding:9px}#burro-modal .sueca-result h3{font-size:14px}#burro-modal .sueca-result p{margin:4px 0 8px}#burro-modal .sueca-result .primary-button{min-height:36px}}
+@media(max-width:380px){#burro-modal .sueca-player{max-width:100px;padding:5px}#burro-modal .player-avatar{width:24px;height:24px}#burro-modal .sueca-player b{font-size:8px}#burro-modal .sueca-hand .sueca-card{width:clamp(45px,17.5vw,66px);height:clamp(66px,24vw,94px);margin-left:-30px}#burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}}
+#burro-modal .sueca-hand .sueca-card{margin-left:calc(-1 * var(--fan-overlap,36px))}
+#burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}
+.deal-deck{animation:deck-shuffle .22s ease-in-out infinite alternate}
+@keyframes deck-shuffle{from{transform:translate(-50%,-50%) rotate(-8deg) translateX(-5px)}to{transform:translate(-50%,-50%) rotate(8deg) translateX(5px)}}
+@media(max-width:380px){#burro-modal .sueca-hand .sueca-card{margin-left:calc(-1 * var(--fan-overlap,30px))}#burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}}
+
+/* Sueca correctness and restrained interaction polish — v2.5.0 */
+#burro-modal .sueca-card.red{color:#d32635!important}
+#burro-modal .sueca-card.black{color:#171c20!important}
+#burro-modal .sueca-hand .sueca-card{animation:none!important;transition:none!important}
+#burro-modal .sueca-hand .sueca-card.is-illegal{opacity:.42;filter:saturate(.55);cursor:not-allowed;box-shadow:0 3px 7px #0003}
+#burro-modal .sueca-hand.can-play .sueca-card.is-playable{opacity:1;filter:none;outline:2px solid #d4f36a;outline-offset:1px;box-shadow:0 0 0 3px #d4f36a22,0 8px 17px #0007}
+#burro-modal .sueca-hand.can-play .sueca-card.is-playable:hover,#burro-modal .sueca-hand.can-play .sueca-card.is-playable:focus-visible{transform:translateY(-10px);transition:transform .12s ease!important}
+#burro-modal .trick-play .sueca-card{animation:none!important}
+#burro-modal .trick-play .sueca-card.is-new-play{animation:card-land .24s cubic-bezier(.2,.8,.2,1) both!important}
+@media(prefers-reduced-motion:reduce){#burro-modal .trick-play .sueca-card.is-new-play{animation:none!important}}
+
