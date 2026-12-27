@@ -796,3 +796,8 @@
 #nante-game-ui .nante-die.reroll-dim{opacity:.38;filter:saturate(.55);box-shadow:none!important}
 #nante-game-ui .nante-die.rolling{transform:none!important}
 @media(max-width:600px){#nante-game-ui .nante-zoom-out{top:7px;right:7px;min-height:34px;padding:7px 11px;font-size:11px}}
+
+/* Nante finish square: the central X is the tenth and final space. */
+#nante-game-ui .nante-centre{position:relative!important;overflow:hidden!important}
+#nante-game-ui .nante-centre>.nante-cell-label{display:flex!important;position:relative;z-index:1;align-items:center;justify-content:center;font-weight:1000;font-size:clamp(10px,2vw,22px);color:#f2d27a}
+#nante-game-ui .nante-centre>.nante-piece-layer{display:flex!important;z-index:3}
