@@ -5,7 +5,7 @@ import { isSupabaseReady } from "./supabase-client.js";
 import { games, getGame } from "./games/registry.js";
 import { createSuecaState, playSuecaCard, chooseSuecaAiCard, getSuecaCardLabel, getLegalSuecaCards } from "./games/engines/sueca.js";
 import { createDamaState, getDamaLegalMoves, applyDamaMove, chooseDamaAiMove } from "./games/engines/dama.js";
-import { createNanteState, rollNanteDice, useNanteDie, combineNanteDice, passNanteDie, rerollNanteDice, applyNanteBonus, getNanteLegalPieces, getNanteCurrentPlayer, getPiecePosition, TRACK, TRACK_LENGTH, SAFE_INDICES, FICHA_INDICES, SECTION_LABELS, FINISH_LANES, ROMAN_NUMERALS, PLAYERS, BASE_POSITIONS } from "./games/engines/nante.js";
+import { createNanteState, rollNanteDice, useNanteDie, combineNanteDice, passNanteDie, rerollNanteDice, applyNanteBonus, applyNanteFinishBonus, getNanteLegalPieces, getNanteCurrentPlayer, getPiecePosition, TRACK, TRACK_LENGTH, SAFE_INDICES, FICHA_INDICES, SECTION_LABELS, FINISH_LANES, ROMAN_NUMERALS, PLAYERS, BASE_POSITIONS } from "./games/engines/nante.js";
 import { showModal, hideModal, bindModalClose } from "./ui/navigation.js";
 import { toast } from "./ui/notifications.js";
 
@@ -328,7 +328,7 @@ function nanteBuildBoard(){
     lane.forEach(([r,c],i)=>{const cell=document.createElement('div');cell.className=`nante-cell nante-finish-cell finish-${colour} ${(seatId==='green'||seatId==='red')?'label-rotated':''}`;cell.style.gridRow=`${r+1}`;cell.style.gridColumn=`${c+1}`;cell.dataset.nanteCell=`${r},${c}`;const span=document.createElement('span');span.className='nante-cell-label';span.textContent=ROMAN_NUMERALS[i];cell.append(span);const layer=document.createElement('div');layer.className='nante-piece-layer';cell.append(layer);board.append(cell);});
   });
   nanteState.players.forEach(player=>{const home=document.createElement('section');home.className=`nante-home home-${player.id}`;const [r,c]=player.home;home.style.gridRow=`${r+1} / span 5`;home.style.gridColumn=`${c+1} / span 5`;home.innerHTML=`<b>${nantePlayerName(player).toUpperCase()}</b><small>BASE</small><div class="nante-home-pieces" data-nante-home="${player.id}"></div><div class="nante-finished-pieces" data-nante-finished="${player.id}"></div>`;board.append(home);});
-  const centre=document.createElement('div');centre.className='nante-centre';centre.style.gridRow='12';centre.style.gridColumn='12';centre.innerHTML='';board.append(centre);
+  const centre=document.createElement('div');centre.className='nante-centre';centre.style.gridRow='12';centre.style.gridColumn='12';centre.innerHTML='<span class="nante-cell-label">X</span><div class="nante-piece-layer"></div>';board.append(centre);
   board.addEventListener('click',e=>{const target=e.target.closest('.move-preview');if(target){handleNantePreviewClick(target.dataset.previewDie);return;}const piece=e.target.closest('[data-nante-piece]');if(piece)handleNantePieceClick(piece.dataset.nantePlayer,Number(piece.dataset.nantePiece));});
   $('nante-choice-cancel').addEventListener('click',()=>$('nante-choice-layer').classList.add('hidden'));$('nante-zoom-out').addEventListener('click',nanteResetBoardZoom);
 }
@@ -342,18 +342,18 @@ function nanteDieFace(value){
 function nanteGetPreview(piece,value){
   if(piece.progress<0)return piece.progress===-1&&value===6?getPiecePosition(getNanteCurrentPlayer(nanteState),{...piece,progress:0}):null;
   const player=getNanteCurrentPlayer(nanteState),total=piece.progress+value;
-  if(total>=TRACK_LENGTH&&total<=TRACK_LENGTH+FINISH_STEPS-1)return (player.finishLane||FINISH_LANES[player.seatId||player.id])[total-TRACK_LENGTH]||null;
+  if(piece.route==='finish'&&total>75){const lane=player.finishLane||FINISH_LANES[player.seatId||player.id];return total<=84?lane[total-76]||null:[11,11];}
   return TRACK[(player.start+total)%TRACK_LENGTH];
 }
 function nanteRenderTokens(){
   const board=$('nante-board');if(!board)return;board.querySelectorAll('.nante-piece').forEach(el=>el.remove());
   const player=getNanteCurrentPlayer(nanteState),humanTurn=player.id===nanteHumanColor&&!nanteRolling&&!nanteState.pendingBonus;
   const legalByDie=nanteState.dice?(nanteSelectedDie==='sum'?[{i:'sum',pieces:getNanteLegalPieces(nanteState,nanteState.dice[0]+nanteState.dice[1]).filter(p=>p.progress>=0)}]:[0,1].filter(i=>!nanteState.usedDice[i]&&(nanteSelectedDie===null||nanteSelectedDie===i)).map(i=>({i,pieces:getNanteLegalPieces(nanteState,nanteState.dice[i])}))):[];
-  const selectable=new Set(nanteState.pendingBonus?player.pieces.filter(p=>p.progress>=0&&p.progress<TRACK_LENGTH).map(p=>p.id):legalByDie.flatMap(x=>x.pieces.map(p=>p.id)));
+  const selectable=new Set(nanteState.finishBonusPending?player.pieces.filter(p=>p.progress>=0&&!p.finished).map(p=>p.id):nanteState.pendingBonus?player.pieces.filter(p=>p.progress>=0&&p.progress<TRACK_LENGTH&&p.route!=='finish').map(p=>p.id):legalByDie.flatMap(x=>x.pieces.map(p=>p.id)));
   for(const p of nanteState.players)for(const piece of p.pieces){const temp=document.createElement('div');temp.innerHTML=nantePieceMarkup(p,piece);const token=temp.firstElementChild;
     if(p.id===nanteHumanColor&&humanTurn&&selectable.has(piece.id)&&p.id===player.id)token.classList.add('is-legal');
     if(p.id===nanteHumanColor&&piece.id===nanteSelectedPiece)token.classList.add('is-selected');
-    if(piece.finished){board.querySelector(`[data-nante-finished="${p.id}"]`)?.append(token);continue;}
+    if(piece.finished){board.querySelector('.nante-centre .nante-piece-layer')?.append(token);continue;}
     if(piece.progress<0){const home=board.querySelector(`[data-nante-home="${p.id}"]`),base=BASE_POSITIONS[p.baseSeatId||p.seatId||p.id][piece.id];token.style.gridRow=String(base[0]-p.home[0]+1);token.style.gridColumn=String(base[1]-p.home[1]+1);home?.append(token);continue;}
     const pos=getPiecePosition(p,piece);if(pos)board.querySelector(`[data-nante-cell="${pos[0]},${pos[1]}"] .nante-piece-layer`)?.append(token);
   }
@@ -365,9 +365,10 @@ function nanteShowChoices(title,items,onChoose,kicker='ESCOLHE A TUA JOGADA'){
   const host=$('nante-choice-options');host.innerHTML='';items.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='nante-choice-option';b.textContent=item.label;b.disabled=Boolean(item.disabled);if(!item.disabled)b.addEventListener('click',()=>{$('nante-choice-layer').classList.add('hidden');onChoose(item.value);});host.append(b);});$('nante-choice-layer').classList.remove('hidden');
 }
 function nanteHandleError(error){toast(error.message||'Não foi possível realizar esta jogada.');}
-function nantePassHumanUnavailable(){if(!nanteState||nanteState.pendingBonus||!nanteState.dice||getNanteCurrentPlayer(nanteState).id!==nanteHumanColor)return;for(let i=0;i<2&&nanteState.dice&&getNanteCurrentPlayer(nanteState).id===nanteHumanColor;i++){if(!nanteState.usedDice[i]&&!getNanteLegalPieces(nanteState,nanteState.dice[i]).length)nanteState=passNanteDie(nanteState,i);}}
+function nantePassHumanUnavailable(){if(!nanteState||nanteState.pendingBonus||nanteState.finishBonusPending||!nanteState.dice||getNanteCurrentPlayer(nanteState).id!==nanteHumanColor)return;for(let i=0;i<2&&nanteState.dice&&getNanteCurrentPlayer(nanteState).id===nanteHumanColor;i++){if(!nanteState.usedDice[i]&&!getNanteLegalPieces(nanteState,nanteState.dice[i]).length)nanteState=passNanteDie(nanteState,i);}}
 function handleNantePieceClick(playerId,pieceId){
   if(!nanteState||nanteState.phase!=='playing'||getNanteCurrentPlayer(nanteState).id!==nanteHumanColor||nanteRolling)return;
+  if(nanteState.finishBonusPending){try{nanteState=applyNanteFinishBonus(nanteState,pieceId);animateNantePiece(playerId,pieceId);nanteSelectedPiece=null;nanteSound('move');renderNante();scheduleNanteAi();}catch(e){nanteHandleError(e);}return;}
   if(nanteState.pendingBonus){const p=getNanteCurrentPlayer(nanteState).pieces.find(x=>x.id===pieceId);if(p&&p.progress>=0&&p.progress<TRACK_LENGTH){try{nanteState=applyNanteBonus(nanteState,pieceId);animateNantePiece(playerId,pieceId);nanteSelectedPiece=null;nanteSound('move');nantePassHumanUnavailable();renderNante();scheduleNanteAi();}catch(e){nanteHandleError(e);}}return;}
   if(playerId!==nanteHumanColor)return;
   const player=getNanteCurrentPlayer(nanteState),piece=player.pieces.find(p=>p.id===pieceId);if(!piece)return;
@@ -400,15 +401,15 @@ function playNantePendingMotion(){
     if(move.oldTrackIndex>=0&&move.newProgress!==null&&move.newProgress>=0){
       const newPlayer=nanteState.players.find(p=>p.id===move.playerId),newPiece=newPlayer?.pieces.find(p=>p.id===move.pieceId);
       const target=getPiecePosition(newPlayer,newPiece);
-      const targetIndex=move.newProgress<TRACK_LENGTH?(newPlayer.start+move.newProgress)%TRACK_LENGTH:-1;
+      const targetIndex=newPiece?.route==='finish'?-1:(move.newProgress<TRACK_LENGTH?(newPlayer.start+move.newProgress)%TRACK_LENGTH:-1);
       const steps=targetIndex>=0?(targetIndex-move.oldTrackIndex+TRACK_LENGTH)%TRACK_LENGTH:0;
       addAt(move.oldCoord,1.06);
       if(steps>0&&steps<TRACK_LENGTH){
         for(let step=1;step<=steps;step++)addAt(TRACK[(move.oldTrackIndex+step)%TRACK_LENGTH],1.04);
-      }else if(target&&move.newProgress>=TRACK_LENGTH){
+      }else if(target&&move.newProgress>75){
         for(let i=move.oldTrackIndex+1;i<TRACK_LENGTH;i++)addAt(TRACK[i],1.04);
         const lane=newPlayer.finishLane||FINISH_LANES[newPlayer.seatId||newPlayer.id];
-        for(let i=0;i<Math.min(lane.length,move.newProgress-TRACK_LENGTH+1);i++)addAt(lane[i],1.04);
+        for(let i=0;i<Math.min(lane.length,move.newProgress-75);i++)addAt(lane[i],1.04);
       }
       keyframes.push({transform:'translate(0,0) translateY(-2px) scale(1)'});
     }else{
@@ -433,14 +434,16 @@ function handleNantePreviewClick(dieValue){
   const dieIndex=dieValue==='sum'?'sum':Number(dieValue),player=getNanteCurrentPlayer(nanteState),piece=player.pieces.find(p=>p.id===nanteSelectedPiece),value=dieIndex==='sum'?nanteState.dice?.[0]+nanteState.dice?.[1]:nanteState.dice?.[dieIndex];
   if(!piece||value===undefined||(dieIndex!=='sum'&&nanteState.usedDice[dieIndex])||!getNanteLegalPieces(nanteState,value).some(p=>p.id===piece.id))return;
   const total=piece.progress+value;
-  if(piece.progress>=0&&piece.progress<TRACK_LENGTH&&total>=TRACK_LENGTH){
-    const canEnter=total<=TRACK_LENGTH+FINISH_STEPS-1;
-    nanteShowChoices(state.language==='pt'?'Escolhe o percurso':'Choose your route',[
-      {value:'circuit',label:state.language==='pt'?'Continuar a volta':'Continue around the circuit'},
-      {value:'finish',disabled:!canEnter,label:state.language==='pt'?(canEnter?'Entrar no percurso final (I–IX)':'Entrar no percurso final — resultado ultrapassa IX'):(canEnter?'Enter the Roman finish lane (I–IX)':'Enter finish lane — roll exceeds IX')}
+  if(piece.route==='finish'){commitNanteHumanMove(dieIndex,piece.id,'finish');return;}
+  if(piece.progress===75&&!piece.finished){
+    const canEnter=total<=85;
+    nanteShowChoices(state.language==='pt'?'Chegaste à FICHA grande. Escolhe o caminho':'At the big FICHA. Choose your route',[
+      {value:'circuit',label:state.language==='pt'?'Dar outra volta':'Go around again'},
+      {value:'finish',disabled:!canEnter,label:state.language==='pt'?(canEnter?'Entrar no percurso final (I–IX e X)':'Resultado ultrapassa a casa X'):(canEnter?'Enter the finish lane (I–IX, then X)':'Roll exceeds the X space')}
     ],route=>commitNanteHumanMove(dieIndex,piece.id,route),'PERCURSO');
     return;
   }
+  if(piece.route==='finish'&&total>85){nanteHandleError(new Error(state.language==='pt'?'O resultado ultrapassa a casa X.':'The roll exceeds the X space.'));return;}
   commitNanteHumanMove(dieIndex,piece.id,'circuit');
 }
 
@@ -501,6 +504,7 @@ async function nanteLaunchDice(){
   try{nanteState=rollNanteDice(nanteState,values);}catch(e){nanteHandleError(e);}
   finally{nanteRolling=false;nanteSelectedDie=null;nanteSelectedPiece=null;if(nanteState?.dice&&getNanteCurrentPlayer(nanteState).id===nanteHumanColor){for(let i=0;i<2&&nanteState.dice&&getNanteCurrentPlayer(nanteState).id===nanteHumanColor;i++){if(!nanteState.usedDice[i]&&!getNanteLegalPieces(nanteState,nanteState.dice[i]).length)nanteState=passNanteDie(nanteState,i);}}renderNante();scheduleNanteAi();}
 }
+function nanteResolveAiFinishBonus(playerId){if(!nanteState?.finishBonusPending)return;const player=getNanteCurrentPlayer(nanteState);const piece=player.pieces.filter(p=>p.progress>=0&&!p.finished).sort((a,b)=>b.progress-a.progress)[0];if(piece){nanteState=applyNanteFinishBonus(nanteState,piece.id);animateNantePiece(playerId,piece.id);nanteSound('move');}}
 function nanteResolveAiBonus(playerId){while(nanteState?.pendingBonus){const p=getNanteCurrentPlayer(nanteState).pieces.find(x=>x.progress>=0&&x.progress<TRACK_LENGTH&&!x.finished);if(!p)break;nanteState=applyNanteBonus(nanteState,p.id);animateNantePiece(playerId,p.id);nanteSound('move');}}
 function scheduleNanteAi(){
   if(nanteAiTimer)clearTimeout(nanteAiTimer);if(!nanteState||nanteState.phase!=='playing'||getNanteCurrentPlayer(nanteState).id===nanteHumanColor)return;
@@ -508,12 +512,13 @@ function scheduleNanteAi(){
     const player=getNanteCurrentPlayer(nanteState);
     if(!nanteState.dice){nanteRolling=true;nanteSound('roll');renderNante();const vals=[1+nanteRandomInt(6),1+nanteRandomInt(6)];await animateNanteDice(vals);nanteState=rollNanteDice(nanteState,vals);nanteRolling=false;renderNante();await new Promise(r=>setTimeout(r,650));if(nanteState.rerollPending?.some(Boolean))await nanteRerollPendingDice();}
     if(nanteState.rerollPending?.some(Boolean))await nanteRerollPendingDice();
-    if(nanteState.pendingBonus)nanteResolveAiBonus(player.id);
+    if(nanteState.finishBonusPending)nanteResolveAiFinishBonus(player.id);
+    if(nanteState.pendingBonus) nanteResolveAiBonus(player.id);
     else if(nanteState.dice){for(let i=0;i<2&&getNanteCurrentPlayer(nanteState).id!==nanteHumanColor&&nanteState.dice;i++){
       if(nanteState.usedDice[i])continue;const cp=getNanteCurrentPlayer(nanteState),legal=getNanteLegalPieces(nanteState,nanteState.dice[i]);
       if(!legal.length){nanteState=passNanteDie(nanteState,i);if(nanteState.rerollPending?.some(Boolean)){await nanteRerollPendingDice();if(!nanteState.usedDice[i]){i--;continue;}}continue;}
-      const chosen=[...legal].sort((a,b)=>(b.progress-a.progress))[0],total=chosen.progress+nanteState.dice[i],route=chosen.progress>=0&&total>=TRACK_LENGTH&&total<=TRACK_LENGTH+FINISH_STEPS-1?'finish':'circuit';
-      nanteState=useNanteDie(nanteState,i,chosen.id,route);animateNantePiece(cp.id,chosen.id);nanteSound(nanteState.pendingBonus?'capture':'move');if(nanteState.pendingBonus)nanteResolveAiBonus(cp.id);
+      const chosen=[...legal].sort((a,b)=>(b.progress-a.progress))[0],total=chosen.progress+nanteState.dice[i],route=chosen.route==='finish'||(chosen.progress===75&&total<=85)?'finish':'circuit';
+      nanteState=useNanteDie(nanteState,i,chosen.id,route);animateNantePiece(cp.id,chosen.id);nanteSound(nanteState.pendingBonus?'capture':'move');if(nanteState.finishBonusPending)nanteResolveAiFinishBonus(cp.id);if(nanteState.pendingBonus)nanteResolveAiBonus(cp.id);
       if(nanteState.rerollPending?.some(Boolean)){await nanteRerollPendingDice();if(!nanteState.usedDice[i]){i--;continue;}}
       renderNante();await new Promise(r=>setTimeout(r,2800));if(nanteState.phase==='finished'||getNanteCurrentPlayer(nanteState).id===nanteHumanColor)break;
     }}
