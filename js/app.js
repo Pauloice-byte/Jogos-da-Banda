@@ -5,6 +5,7 @@ import { isSupabaseReady } from "./supabase-client.js";
 import { games, getGame } from "./games/registry.js";
 import { createSuecaState, playSuecaCard, chooseSuecaAiCard, getSuecaCardLabel, getLegalSuecaCards } from "./games/engines/sueca.js";
 import { createDamaState, getDamaLegalMoves, applyDamaMove, chooseDamaAiMove } from "./games/engines/dama.js";
+import { createBurroState, playBurroCard, chupaBurroCards, getBurroLegalCards, chooseBurroAiAction, BURRO_SUITS } from "./games/engines/burro.js";
 import { createNanteState, rollNanteDice, useNanteDie, combineNanteDice, passNanteDie, rerollNanteDice, applyNanteBonus, applyNanteFinishBonus, getNanteLegalPieces, getNanteCurrentPlayer, getPiecePosition, TRACK, TRACK_LENGTH, SAFE_INDICES, FICHA_INDICES, SECTION_LABELS, FINISH_LANES, ROMAN_NUMERALS, PLAYERS, BASE_POSITIONS } from "./games/engines/nante.js";
 import { showModal, hideModal, bindModalClose } from "./ui/navigation.js";
 import { toast } from "./ui/notifications.js";
@@ -14,6 +15,8 @@ const languageButton = $("language-toggle");
 let deferredInstallPrompt = null;
 let installPromptBusy = false;
 let suecaState = null;
+let burroState = null;
+let burroAiTimer = null;
 let suecaAiTimer = null;
 let suecaIsDealing = false;
 let suecaAudioContext = null;
@@ -50,6 +53,10 @@ function renderLanguage() {
   const catalogStatus = document.querySelector('[data-game="sueca"] .catalog-meta em');
   if (rowStatus) rowStatus.textContent = suecaStatus;
   if (catalogStatus) catalogStatus.textContent = suecaCatalogStatus;
+  const burroRowStatus = document.querySelector('[data-game="burro"] .game-state');
+  const burroCatalog = document.querySelector('[data-game="burro"] .catalog-meta em');
+  if (burroRowStatus) burroRowStatus.textContent = state.language === "pt" ? "JOGÁVEL" : "PLAYABLE";
+  if (burroCatalog) burroCatalog.textContent = state.language === "pt" ? "JOGÁVEL AGORA" : "PLAY NOW";
   const nanteRowStatus = document.querySelector('[data-game="nante"] .game-state');
   const nanteCatalog = document.querySelector('[data-game="nante"] .catalog-meta em');
   if (nanteRowStatus) nanteRowStatus.textContent = nanteStatus;
@@ -93,6 +100,7 @@ function showGame(gameId) {
   if (!game) return;
   if (gameId === "nante") { state.selectedGame = game; startNante(); return; }
   if (gameId === "sueca") { state.selectedGame = game; startSueca(); return; }
+  if (gameId === "burro") { state.selectedGame = game; startBurro(); return; }
   if (gameId === "dama") { state.selectedGame = game; startDama(); return; }
   state.selectedGame = game;
   const index = games.indexOf(game) + 1;
@@ -218,6 +226,77 @@ function renderSueca() {
   $("sueca-game-ui").querySelectorAll("[data-sueca-card]").forEach(button => button.addEventListener("click", () => playHumanSuecaCard(button.dataset.suecaCard)));
   $("sueca-next-round")?.addEventListener("click", () => startSueca(false, true));
   $("sueca-new-match")?.addEventListener("click", () => startSueca(true));
+}
+
+function burroName(player) {
+  const names = state.language === "pt" ? ["Tu", "Rita", "Paulo", "Mário"] : ["You", "Rita", "Paulo", "Mario"];
+  return names[player] || `Player ${player + 1}`;
+}
+function burroCardMarkup(card, playable = false) {
+  const suit = BURRO_SUITS.find(item => item.id === card.suit);
+  return `<button class="sueca-card ${suit.color} ${playable ? "is-playable" : ""}" ${playable ? `data-burro-card="${card.id}"` : "disabled"} aria-label="${card.rank} ${suit.name}"><span class="card-corner"><b>${card.rank}</b><i>${suit.symbol}</i></span><span class="card-center">${suit.symbol}</span><span class="card-corner card-corner-bottom"><b>${card.rank}</b><i>${suit.symbol}</i></span></button>`;
+}
+function startBurro(nextRound = false) {
+  if (burroAiTimer) clearTimeout(burroAiTimer);
+  burroState = nextRound && burroState?.phase === "round_end" ? createBurroState(burroState) : createBurroState(null);
+  hideModal("game-modal");
+  renderBurro();
+  showModal("burro-modal");
+  runBurroAi();
+}
+function renderBurro() {
+  if (!burroState) return;
+  const s = burroState;
+  const human = s.players[0];
+  const isHumanTurn = s.phase === "playing" && s.currentPlayer === 0;
+  const legal = getBurroLegalCards(s, 0);
+  const legalIds = new Set(legal.map(card => card.id));
+  const needsChupa = isHumanTurn && s.table.length > 0 && legal.length === 0;
+  const hand = [...human.hand];
+  const played = s.table.map((play, index) => `<div class="trick-play trick-seat-${play.player}">${burroCardMarkup(play.card)}<small>${burroName(play.player)}</small></div>`).join("");
+  const seats = [1,2,3].map(playerId => {
+    const player = s.players[playerId];
+    return `<div class="sueca-player player-${playerId} ${s.currentPlayer === playerId && s.phase === "playing" ? "is-turn" : ""} ${!player.active ? "burro-eliminated" : ""}"><span class="player-avatar">${burroName(playerId).slice(0,1)}</span><span class="player-copy"><b>${burroName(playerId)}</b><small>${player.active ? `${player.hand.length} ${state.language === "pt" ? "cartas" : "cards"}` : (state.language === "pt" ? "Eliminado" : "Eliminated")}</small><strong class="burro-letters">${player.letters.split("").join(" ") || "&nbsp;"}</strong></span><span class="back-cards">${Array.from({length:Math.min(player.hand.length,13)},()=>'<i></i>').join("")}</span></div>`;
+  }).join("");
+  const status = s.phase === "playing" ? (s.currentPlayer === 0 ? (state.language === "pt" ? "É a tua vez" : "Your turn") : `${burroName(s.currentPlayer)} ${(state.language === "pt" ? "está a jogar" : "is playing")}`) : (state.language === "pt" ? "Ronda concluída" : "Round complete");
+  let result = "";
+  if (s.phase === "round_end") {
+    const loser = s.players[s.lastRoundLoser];
+    result = `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "FIM DA RONDA" : "ROUND COMPLETE"}</span><h3>${burroName(loser.id)} ${(state.language === "pt" ? "chupou até perder" : "lost this round")}</h3><p>${burroName(loser.id)}: <b class="burro-result-letters">${loser.letters.split("").join(" ")}</b></p><button class="primary-button" id="burro-next-round">${state.language === "pt" ? "Próxima ronda" : "Next round"} <b>→</b></button></div>`;
+  } else if (s.phase === "match_end") {
+    const winner = s.players[s.matchWinner];
+    result = `<div class="sueca-result"><span class="overline">${state.language === "pt" ? "PARTIDA TERMINADA" : "MATCH COMPLETE"}</span><h3>${burroName(winner.id)} ${state.language === "pt" ? "venceu o Burro!" : "wins Burro!"}</h3><p>${state.language === "pt" ? "Último jogador em jogo." : "Last player remaining."}</p><button class="primary-button" id="burro-new-match">${state.language === "pt" ? "Nova partida" : "New match"} <b>↻</b></button></div>`;
+  }
+  const fanOverlap = Math.min(43, (window.innerWidth <= 700 ? 35 : 43) * hand.length / 13);
+  $("burro-game-ui").innerHTML = `
+    <div class="sueca-scorebar burro-scorebar"><div><small>${state.language === "pt" ? "RONDA" : "ROUND"}</small><b>${s.round} <i>/ ∞</i></b><em>${s.players.filter(p=>p.active).length} ${state.language === "pt" ? "jogadores activos" : "active players"}</em></div><div class="score-divider">BURRO</div><div><small>${state.language === "pt" ? "CARTAS NA MESA" : "CARDS ON TABLE"}</small><b>${s.table.length}</b><em>${s.leadSuit ? `${BURRO_SUITS.find(x=>x.id===s.leadSuit).symbol} ${BURRO_SUITS.find(x=>x.id===s.leadSuit).name}` : (state.language === "pt" ? "Novo jogo" : "New lead")}</em></div></div>
+    <div class="sueca-table-wrap"><div class="sueca-table burro-table"><div class="sueca-table-felt"></div>${seats}<div class="sueca-trick">${played || `<span class="trick-empty">${state.language === "pt" ? "As cartas jogadas aparecem aqui" : "Played cards appear here"}</span>`}</div><div class="sueca-turn">${status}</div></div></div>
+    <div class="burro-human-status"><div><b>${burroName(0)}</b><strong class="burro-letters">${human.letters.split("").join(" ") || "&nbsp;"}</strong></div><small>${human.hand.length} ${state.language === "pt" ? "cartas" : "cards"}</small></div>
+    <div class="sueca-hand-head"><b>${state.language === "pt" ? "As tuas cartas" : "Your hand"}</b><small>${hand.length} ${state.language === "pt" ? "cartas" : "cards"}</small></div>
+    <div class="sueca-hand ${isHumanTurn && !needsChupa ? "can-play" : ""}" style="--hand-count:${hand.length};--fan-overlap:${fanOverlap}px">${hand.map((card,index)=>burroCardMarkup(card,isHumanTurn && legalIds.has(card.id)).replace('class="sueca-card',`style="--hand-index:${index}" class="sueca-card`)).join("")}</div>
+    ${needsChupa ? `<div class="burro-chupa-wrap"><p>${state.language === "pt" ? "Não tens uma carta deste naipe. Recolhe as cartas da mesa." : "You don't have this suit. Collect the cards on the table."}</p><button class="burro-chupa-button" id="burro-chupa">CHUPA</button></div>` : (result || `<div class="sueca-footnote">${state.language === "pt" ? "Segue o naipe da primeira carta. Se não tiveres, tens de CHUPA." : "Follow the first card's suit. If you cannot, you must CHUPA."}</div>`)}
+  `;
+  $("burro-game-ui").querySelectorAll("[data-burro-card]").forEach(button=>button.addEventListener("click",()=>playHumanBurroCard(button.dataset.burroCard)));
+  $("burro-chupa")?.addEventListener("click",()=>{try{burroState=chupaBurroCards(burroState,0);renderBurro();runBurroAi();}catch(error){toast(error.message);}});
+  $("burro-next-round")?.addEventListener("click",()=>startBurro(true));
+  $("burro-new-match")?.addEventListener("click",()=>startBurro(false));
+}
+function playHumanBurroCard(cardId) {
+  if (!burroState || burroState.currentPlayer !== 0 || burroState.phase !== "playing") return;
+  try { burroState = playBurroCard(burroState,0,cardId); renderBurro(); runBurroAi(); }
+  catch(error) { toast(error.message); }
+}
+function runBurroAi() {
+  if (!burroState || burroState.phase !== "playing" || burroState.currentPlayer === 0) return;
+  if (burroAiTimer) clearTimeout(burroAiTimer);
+  burroAiTimer = setTimeout(()=>{
+    if (!burroState || burroState.phase !== "playing" || burroState.currentPlayer === 0) return;
+    const player = burroState.currentPlayer;
+    const action = chooseBurroAiAction(burroState,player);
+    burroState = action.type === "chupa" ? chupaBurroCards(burroState,player) : playBurroCard(burroState,player,action.cardId);
+    if (action.type === "chupa") toast(`${burroName(player)} chupou!`);
+    renderBurro(); runBurroAi();
+  },1100);
 }
 
 function playHumanSuecaCard(cardId) {
