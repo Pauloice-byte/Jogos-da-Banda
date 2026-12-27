@@ -93,9 +93,9 @@ export function executeNanteMovement(players,player,piece,value,route="circuit")
   }
   const total=piece.progress+value;
   if(route==='finish'){
-    // The branch is offered one square before the large FICHA: rolls that
-    // pass the 16 circuit square enter the player's own lane at I.
-    if(piece.progress===FINISH_ENTRY_PROGRESS-1&&total>FINISH_ENTRY_PROGRESS+1){
+    // One square before the large FICHA, the finish choice always starts at I;
+    // the die's remaining pips are intentionally not carried into the lane.
+    if(piece.progress===FINISH_ENTRY_PROGRESS-1&&value>=2){
       piece.route='finish';piece.progress=FINISH_LANE_FIRST_PROGRESS;piece.finished=false;result.moved=true;return result;
     }
     if(piece.progress!==FINISH_ENTRY_PROGRESS||total>FINISH_COMPLETE_PROGRESS){result.blocked=true;return result;}
@@ -118,7 +118,7 @@ function validateRoute(player,piece,value,route){
     if(piece.progress+value>FINISH_COMPLETE_PROGRESS)throw new Error('O resultado ultrapassa a casa X.');
     return;
   }
-  if(piece.progress===FINISH_ENTRY_PROGRESS-1&&piece.progress+value>FINISH_ENTRY_PROGRESS+1)return;
+  if(piece.progress===FINISH_ENTRY_PROGRESS-1&&value>=2)return;
   if(piece.progress!==FINISH_ENTRY_PROGRESS)throw new Error('Só podes entrar no percurso final junto à FICHA grande.');
   if(piece.progress+value>FINISH_COMPLETE_PROGRESS)throw new Error('O resultado ultrapassa a casa X.');
 }
