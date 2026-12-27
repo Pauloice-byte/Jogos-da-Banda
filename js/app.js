@@ -375,6 +375,16 @@ function handleNantePieceClick(playerId,pieceId){
   const available=nanteState.dice?(nanteSelectedDie==='sum'?(getNanteLegalPieces(nanteState,nanteState.dice[0]+nanteState.dice[1]).some(p=>p.id===pieceId)?['sum']:[]):[0,1].filter(i=>!nanteState.usedDice[i]&&(nanteSelectedDie===null||nanteSelectedDie===i)&&getNanteLegalPieces(nanteState,nanteState.dice[i]).some(p=>p.id===pieceId))):[];
   if(!available.length)return;
   nanteSelectedPiece=pieceId;renderNante();
+  // Make the finish decision explicit as soon as a piece is selected on the final FICHA.
+  if(piece.progress===75 && piece.route!=='finish'){
+    const die=available[0];
+    const value=die==='sum'?nanteState.dice[0]+nanteState.dice[1]:nanteState.dice[die];
+    const canEnter=value>0 && value<=10;
+    nanteShowChoices(state.language==='pt'?'Chegaste à FICHA grande. Escolhe o percurso':'You reached the big FICHA. Choose your route',[
+      {value:'circuit',label:state.language==='pt'?'Dar outra volta':'Go around again'},
+      {value:'finish',disabled:!canEnter,label:state.language==='pt'?'Entrar na pista final (I–IX)':'Enter the finish lane (I–IX)'}
+    ],route=>commitNanteHumanMove(die,pieceId,route),'PERCURSO');
+  }
 }
 function animateNantePiece(playerId,pieceId){
   const current=document.querySelector(`#nante-board [data-nante-player="${playerId}"][data-nante-piece="${pieceId}"]`);
@@ -517,7 +527,7 @@ function scheduleNanteAi(){
     else if(nanteState.dice){for(let i=0;i<2&&getNanteCurrentPlayer(nanteState).id!==nanteHumanColor&&nanteState.dice;i++){
       if(nanteState.usedDice[i])continue;const cp=getNanteCurrentPlayer(nanteState),legal=getNanteLegalPieces(nanteState,nanteState.dice[i]);
       if(!legal.length){nanteState=passNanteDie(nanteState,i);if(nanteState.rerollPending?.some(Boolean)){await nanteRerollPendingDice();if(!nanteState.usedDice[i]){i--;continue;}}continue;}
-      const chosen=[...legal].sort((a,b)=>(b.progress-a.progress))[0],total=chosen.progress+nanteState.dice[i],route=chosen.route==='finish'||(chosen.progress===75&&total<=85)?'finish':'circuit';
+      const chosen=[...legal].sort((a,b)=>Number(b.progress===75)-Number(a.progress===75)||(b.progress-a.progress))[0],total=chosen.progress+nanteState.dice[i],route=chosen.route==='finish'||(chosen.progress===75&&total<=85)?'finish':'circuit';
       nanteState=useNanteDie(nanteState,i,chosen.id,route);animateNantePiece(cp.id,chosen.id);nanteSound(nanteState.pendingBonus?'capture':'move');if(nanteState.finishBonusPending)nanteResolveAiFinishBonus(cp.id);if(nanteState.pendingBonus)nanteResolveAiBonus(cp.id);
       if(nanteState.rerollPending?.some(Boolean)){await nanteRerollPendingDice();if(!nanteState.usedDice[i]){i--;continue;}}
       renderNante();await new Promise(r=>setTimeout(r,2800));if(nanteState.phase==='finished'||getNanteCurrentPlayer(nanteState).id===nanteHumanColor)break;
