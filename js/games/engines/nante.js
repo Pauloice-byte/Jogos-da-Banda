@@ -8,6 +8,7 @@ export const CAPTURE_BONUS = 20;
 export const FINISH_STEPS = 10;
 export const FINISH_ENTRY_PROGRESS = 75;
 export const FINISH_COMPLETE_PROGRESS = FINISH_ENTRY_PROGRESS + FINISH_STEPS;
+export const FINISH_LANE_FIRST_PROGRESS = FINISH_ENTRY_PROGRESS + 1;
 export const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 export const SECTION_LABELS = ["FICHA", "16", "17", "18", "19", "F", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F", "11", "12", "13", "14"];
 export const PLAYERS = [
@@ -26,8 +27,8 @@ export const SAFE_INDICES = [5,15,25,35,45,55,65,75];
 export const FICHA_INDICES = [0,20,40,60];
 export const FINISH_LANES = {
   blue:[[2,11],[3,11],[4,11],[5,11],[6,11],[7,11],[8,11],[9,11],[10,11]],
-  green:[[11,12],[11,13],[11,14],[11,15],[11,16],[11,17],[11,18],[11,19],[11,20]],
-  yellow:[[12,11],[13,11],[14,11],[15,11],[16,11],[17,11],[18,11],[19,11],[20,11]],
+  green:[[11,20],[11,19],[11,18],[11,17],[11,16],[11,15],[11,14],[11,13],[11,12]],
+  yellow:[[20,11],[19,11],[18,11],[17,11],[16,11],[15,11],[14,11],[13,11],[12,11]],
   red:[[11,2],[11,3],[11,4],[11,5],[11,6],[11,7],[11,8],[11,9],[11,10]]
 };
 export const BASE_POSITIONS = {
@@ -40,8 +41,8 @@ export const getTrackIndex = (player, progress) => (player.start + progress) % T
 export function getPiecePosition(player,piece){
   if(piece.progress<0)return null;
   if(piece.finished)return [11,11];
-  if(piece.route==='finish'&&piece.progress>FINISH_ENTRY_PROGRESS){
-    const laneIndex=piece.progress-FINISH_ENTRY_PROGRESS-1;
+  if(piece.route==='finish'&&piece.progress>=FINISH_LANE_FIRST_PROGRESS){
+    const laneIndex=piece.progress-FINISH_LANE_FIRST_PROGRESS;
     if(laneIndex<FINISH_LANES[player.seatId||player.id].length)return (player.finishLane||FINISH_LANES[player.seatId||player.id])[laneIndex]||null;
     return [11,11];
   }
@@ -57,6 +58,7 @@ export function getLegalPieces(players,player,value){
     if(piece.finished)return false;
     if(piece.progress<0)return value===6&&getPiecesOnSafeSpace(players,player.start)<SAFE_CAPACITY;
     if(piece.route==='finish')return piece.progress+value<=FINISH_COMPLETE_PROGRESS;
+    if(piece.progress===FINISH_ENTRY_PROGRESS)return true;
     return true;
   });
 }
@@ -88,8 +90,8 @@ export function executeNanteMovement(players,player,piece,value,route="circuit")
     piece.progress=next;piece.finished=next===FINISH_COMPLETE_PROGRESS;result.moved=true;return result;
   }
   const total=piece.progress+value;
-  if(route==='finish'&&piece.progress===FINISH_ENTRY_PROGRESS){
-    if(total>FINISH_COMPLETE_PROGRESS){result.blocked=true;return result;}
+  if(route==='finish'){
+    if(piece.progress!==FINISH_ENTRY_PROGRESS||total>FINISH_COMPLETE_PROGRESS){result.blocked=true;return result;}
     piece.route='finish';piece.progress=total;piece.finished=total===FINISH_COMPLETE_PROGRESS;result.moved=true;return result;
   }
   const destination=(player.start+(total%TRACK_LENGTH))%TRACK_LENGTH;
