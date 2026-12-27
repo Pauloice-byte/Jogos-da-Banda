@@ -801,3 +801,9 @@
 #nante-game-ui .nante-centre{position:relative!important;overflow:hidden!important}
 #nante-game-ui .nante-centre>.nante-cell-label{display:flex!important;position:relative;z-index:1;align-items:center;justify-content:center;font-weight:1000;font-size:clamp(10px,2vw,22px);color:#f2d27a}
 #nante-game-ui .nante-centre>.nante-piece-layer{display:flex!important;z-index:3}
+
+
+/* Nante 2.19 — correct side FICHA lettering and keep the central X invisible. */
+#nante-game-ui .ficha-left-rotated .nante-cell-label{transform:rotate(90deg)!important;}
+#nante-game-ui .ficha-right-rotated .nante-cell-label{transform:rotate(-90deg)!important;}
+#nante-game-ui .nante-centre>.nante-cell-label{display:none!important;}
