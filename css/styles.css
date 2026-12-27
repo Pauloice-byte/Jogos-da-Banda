@@ -486,7 +486,6 @@
 
 
 /* NANTE v2.11 — fixed player-facing seats, larger track cells and result-accurate dice */
-#nante-game-ui{width:clamp(2400px,145vw,2800px)!important;min-width:2400px;max-width:none!important;overflow:visible!important}
 .nante-board-frame{width:100%!important;max-width:none!important;aspect-ratio:1/1;flex:0 0 auto}
 .nante-board{width:100%;height:100%;gap:5px;padding:14px;grid-template-columns:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr));grid-template-rows:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr))}
 .nante-cell.track-cell{border-width:3px;box-shadow:inset 0 3px 6px #fff,0 4px 7px #0006}
@@ -517,7 +516,6 @@
 .nante-die.die-3d.rolling .die-cube{animation:none!important;transition:none!important}
 .nante-choice-option:disabled{opacity:.42;cursor:not-allowed;border-style:dashed}
 @media(max-width:700px){
-  #nante-game-ui{width:2400px!important;min-width:2400px;margin-left:0;margin-right:0;padding:0 12px 24px}
   .nante-board-frame{width:100%!important;padding:12px;border-radius:18px}
   .nante-board{gap:4px;padding:10px;border-width:5px}
   .nante-cell.track-cell{border-width:2px}
@@ -528,7 +526,7 @@
   .die-face-front{transform:translateZ(46px)}.die-face-back{transform:rotateY(180deg) translateZ(46px)}.die-face-right{transform:rotateY(90deg) translateZ(46px)}.die-face-left{transform:rotateY(-90deg) translateZ(46px)}.die-face-top{transform:rotateX(90deg) translateZ(46px)}.die-face-bottom{transform:rotateX(-90deg) translateZ(46px)}
   .die-pips{inset:10px}.die-pips i{width:14px;height:14px}
 }
-@media(max-width:390px){#nante-game-ui{width:2400px!important;min-width:2400px}.nante-die.die-3d{width:118px;height:118px;min-width:118px;min-height:118px}}
+@media(max-width:390px){.nante-die.die-3d{width:118px;height:118px;min-width:118px;min-height:118px}}
 @media(prefers-reduced-motion:reduce){.nante-die.die-3d.rolling,.nante-die.die-3d.rolling .die-cube{animation:none!important}}
 
 /* Dice are viewed from above the table: the selected pip face must finish on top. */
@@ -538,9 +536,274 @@
 /* Keep the six cube faces in one preserved 3D context; shadow belongs on the die, not the cube. */
 .die-cube{filter:none!important;will-change:transform}
 .die-stage{filter:none!important;transform-style:preserve-3d}
-/* NANTE finish-lane numerals face the player seated at that board edge. */
-.nante-cell.label-facing-left .nante-cell-label{transform:rotate(270deg)}
-.nante-cell.label-facing-top .nante-cell-label{transform:rotate(180deg)}
-.nante-cell.label-facing-right .nante-cell-label{transform:rotate(90deg)}
-.nante-cell.label-facing-bottom .nante-cell-label{transform:rotate(0deg)}
-.nante-centre.move-preview{z-index:9;outline:5px solid #efff63;outline-offset:-5px;box-shadow:0 0 30px #eaff58,inset 0 0 0 4px #fff;filter:brightness(1.3)}
+
+
+/* NANTE v2.12 — responsive phone board, player-left home base and level result die */
+#nante-modal{
+  padding:0!important;
+  place-items:stretch!important;
+  overflow:hidden!important;
+}
+#nante-modal .nante-modal{
+  width:100vw!important;
+  max-width:none!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  border-radius:0!important;
+  padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  overflow:hidden!important;
+}
+#nante-modal .nante-heading{
+  width:100%!important;
+  max-width:1100px!important;
+  flex:0 0 auto!important;
+  padding:0 42px 0 2px!important;
+}
+#nante-game-ui{
+  width:100%!important;
+  min-width:0!important;
+  max-width:1100px!important;
+  min-height:0!important;
+  flex:1 1 auto!important;
+  align-self:center!important;
+  margin:0!important;
+  padding:0 0 4px!important;
+  gap:8px!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  align-items:center!important;
+}
+#nante-game-ui .nante-player-strip,
+#nante-game-ui .nante-controls,
+#nante-game-ui .nante-message{
+  width:100%!important;
+  max-width:100%!important;
+  flex:0 0 auto!important;
+}
+#nante-game-ui .nante-board-frame{
+  width:min(94vw,calc(100dvh - 260px),720px)!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:auto!important;
+  aspect-ratio:1 / 1!important;
+  flex:0 0 auto!important;
+  padding:clamp(4px,1.2vw,10px)!important;
+  border-radius:clamp(10px,2vw,20px)!important;
+}
+#nante-game-ui .nante-board{
+  width:100%!important;
+  height:100%!important;
+  gap:clamp(1px,.35vw,4px)!important;
+  padding:clamp(3px,.8vw,8px)!important;
+  border-width:clamp(2px,.5vw,5px)!important;
+  grid-template-columns:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr))!important;
+  grid-template-rows:repeat(11,minmax(0,1fr)) minmax(0,4fr) repeat(11,minmax(0,1fr))!important;
+}
+#nante-game-ui .nante-cell{min-width:0;min-height:0}
+#nante-game-ui .nante-cell-label{
+  font-size:clamp(8px,1.45vw,19px)!important;
+  letter-spacing:0!important;
+}
+#nante-game-ui .nante-cell.safe-cell .nante-cell-label,
+#nante-game-ui .nante-cell.ficha-cell .nante-cell-label,
+#nante-game-ui .nante-finish-cell .nante-cell-label{
+  font-size:clamp(8px,1.55vw,20px)!important;
+}
+#nante-game-ui .nante-home{
+  min-width:0;
+  min-height:0;
+  gap:clamp(2px,.7vw,8px);
+  padding:clamp(2px,.8vw,9px);
+}
+#nante-game-ui .nante-home>b{font-size:clamp(8px,1.6vw,20px)!important}
+#nante-game-ui .nante-home>small{font-size:clamp(6px,1vw,12px)!important}
+#nante-game-ui .nante-piece{
+  max-width:clamp(12px,4.2vw,58px)!important;
+  max-height:clamp(15px,5vw,68px)!important;
+  min-width:8px!important;
+  min-height:10px!important;
+}
+#nante-game-ui .nante-piece-layer:has(.nante-piece:nth-child(2)) .nante-piece{
+  max-width:clamp(10px,3.4vw,46px)!important;
+  max-height:clamp(13px,4.2vw,56px)!important;
+}
+#nante-game-ui .nante-piece-layer:has(.nante-piece:nth-child(3)) .nante-piece{
+  max-width:clamp(9px,3vw,40px)!important;
+  max-height:clamp(11px,3.7vw,50px)!important;
+}
+#nante-game-ui .nante-controls{
+  min-height:58px!important;
+  padding:7px 9px!important;
+  gap:7px!important;
+  flex-wrap:wrap!important;
+}
+#nante-game-ui .nante-turn-copy{min-width:0;flex:1 1 110px}
+#nante-game-ui .nante-turn-copy>b{font-size:clamp(10px,1.2vw,15px)!important}
+#nante-game-ui .nante-turn-copy>small{font-size:clamp(8px,1vw,12px)!important}
+#nante-game-ui .nante-controls .primary-button{min-height:42px!important;padding:0 13px!important;font-size:12px!important}
+#nante-game-ui .nante-dice{gap:5px!important;perspective:900px}
+#nante-game-ui .nante-die.die-3d{
+  width:68px!important;height:68px!important;
+  min-width:68px!important;min-height:68px!important;
+  overflow:visible!important;
+}
+#nante-game-ui .die-stage{
+  width:58px!important;height:58px!important;
+  transform:none!important;
+  transform-style:preserve-3d!important;
+}
+#nante-game-ui .die-cube{
+  width:58px!important;height:58px!important;
+  transform:var(--cube-end);
+  transform-style:preserve-3d!important;
+}
+#nante-game-ui .die-face{
+  width:58px!important;height:58px!important;
+  border-radius:9px!important;
+}
+#nante-game-ui .die-face-front{transform:translateZ(29px)!important}
+#nante-game-ui .die-face-back{transform:rotateY(180deg) translateZ(29px)!important}
+#nante-game-ui .die-face-right{transform:rotateY(90deg) translateZ(29px)!important}
+#nante-game-ui .die-face-left{transform:rotateY(-90deg) translateZ(29px)!important}
+#nante-game-ui .die-face-top{transform:rotateX(90deg) translateZ(29px)!important}
+#nante-game-ui .die-face-bottom{transform:rotateX(-90deg) translateZ(29px)!important}
+#nante-game-ui .die-pips{inset:7px!important}
+#nante-game-ui .die-pips i{width:9px!important;height:9px!important}
+#nante-game-ui .nante-die-sum{width:38px!important;height:38px!important;font-size:22px!important}
+#nante-game-ui .nante-message{font-size:clamp(9px,1vw,13px)!important;line-height:1.35!important}
+@media(max-width:700px){
+  #nante-modal .nante-modal{padding-left:5px!important;padding-right:5px!important;gap:5px!important}
+  #nante-modal .nante-heading{padding-right:38px!important}
+  #nante-modal .nante-heading h2{font-size:clamp(16px,4.5vw,22px)!important}
+  #nante-modal .nante-heading small{font-size:8px!important}
+  #nante-game-ui{gap:6px!important}
+  #nante-game-ui .nante-player-strip{gap:3px!important}
+  #nante-game-ui .nante-player-chip{min-height:42px!important;padding:5px 3px!important;gap:4px!important}
+  #nante-game-ui .nante-player-chip>i{width:9px!important;height:9px!important}
+  #nante-game-ui .nante-player-chip b{font-size:clamp(8px,2.4vw,10px)!important}
+  #nante-game-ui .nante-player-chip small{font-size:7px!important}
+  #nante-game-ui .nante-board-frame{width:min(calc(100vw - 14px),calc(100dvh - 245px))!important;padding:4px!important}
+  #nante-game-ui .nante-controls{min-height:50px!important;padding:5px!important}
+  #nante-game-ui .nante-die.die-3d{width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important}
+  #nante-game-ui .die-stage,
+  #nante-game-ui .die-cube{width:48px!important;height:48px!important}
+  #nante-game-ui .die-face{width:48px!important;height:48px!important;border-radius:7px!important}
+  #nante-game-ui .die-face-front{transform:translateZ(24px)!important}
+  #nante-game-ui .die-face-back{transform:rotateY(180deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-right{transform:rotateY(90deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-left{transform:rotateY(-90deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-top{transform:rotateX(90deg) translateZ(24px)!important}
+  #nante-game-ui .die-face-bottom{transform:rotateX(-90deg) translateZ(24px)!important}
+  #nante-game-ui .die-pips{inset:6px!important}
+  #nante-game-ui .die-pips i{width:7px!important;height:7px!important}
+}
+@media(max-height:650px) and (orientation:landscape){
+  #nante-modal .nante-modal{overflow-y:auto!important}
+  #nante-game-ui{overflow:visible!important}
+  #nante-game-ui .nante-board-frame{width:min(62vw,calc(100dvh - 190px),460px)!important}
+}
+
+
+/* NANTE v2.13 — understated table-drawn board */
+#nante-game-ui .nante-home,
+#nante-game-ui .home-blue,
+#nante-game-ui .home-green,
+#nante-game-ui .home-yellow,
+#nante-game-ui .home-red{
+  background:transparent!important;border:1px dashed rgba(224,239,216,.34)!important;border-radius:2px!important;box-shadow:none!important;color:#eef4e9!important;text-shadow:none!important;
+}
+#nante-game-ui .nante-home>b,#nante-game-ui .nante-home>small{color:rgba(239,246,232,.68)!important;text-shadow:none!important}
+#nante-game-ui .nante-cell.track-cell,#nante-game-ui .nante-cell.safe-cell,#nante-game-ui .nante-cell.ficha-cell,#nante-game-ui .nante-finish-cell,#nante-game-ui .nante-finish-cell.finish-blue,#nante-game-ui .nante-finish-cell.finish-green,#nante-game-ui .nante-finish-cell.finish-yellow,#nante-game-ui .nante-finish-cell.finish-red{background:transparent!important;border:1px solid rgba(230,241,220,.48)!important;border-radius:0!important;box-shadow:none!important}
+#nante-game-ui .nante-cell-label,#nante-game-ui .nante-cell.safe-cell .nante-cell-label,#nante-game-ui .nante-cell.ficha-cell .nante-cell-label,#nante-game-ui .nante-finish-cell .nante-cell-label{color:rgba(242,248,235,.88)!important;text-shadow:none!important;font-weight:700!important}
+#nante-game-ui .nante-cell.move-preview{background:rgba(220,244,172,.18)!important;outline:2px solid #e1f2b8!important;outline-offset:-2px!important;box-shadow:none!important}
+
+#nante-game-ui .nante-board-frame{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
+#nante-game-ui .nante-board{background:#246448!important;border:1px solid rgba(230,241,220,.4)!important;border-radius:2px!important;box-shadow:none!important}
+#nante-game-ui .nante-reroll-button{min-height:34px;padding:0 11px;border:1px solid rgba(226,242,196,.48);border-radius:8px;background:rgba(222,242,192,.12);color:#edf5e4;font:800 10px Manrope;white-space:nowrap}
+#nante-game-ui .nante-reroll-button:active{transform:scale(.97)}
+
+
+
+/* NANTE v2.14 — upright solid pieces, subtle legal glow, empty centre */
+#nante-game-ui .nante-piece{
+  transform:translateY(-2px)!important;
+  transform-origin:50% 100%!important;
+  filter:drop-shadow(0 5px 3px rgba(0,0,0,.62))!important;
+  perspective:none!important;
+}
+#nante-game-ui .nante-piece .pawn-body{
+  background:var(--piece-color)!important;
+  filter:brightness(.92)!important;
+  box-shadow:inset 2px 0 2px rgba(255,255,255,.22),inset -3px 0 4px rgba(0,0,0,.28)!important;
+}
+#nante-game-ui .nante-piece .pawn-collar{
+  background:var(--piece-color)!important;
+  border:2px solid var(--piece-dark)!important;
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.28),0 2px 3px rgba(0,0,0,.38)!important;
+}
+#nante-game-ui .nante-piece .pawn-head{
+  background:var(--piece-color)!important;
+  border:2px solid var(--piece-dark)!important;
+  box-shadow:inset 2px 2px 2px rgba(255,255,255,.24),inset -3px -3px 4px rgba(0,0,0,.3),0 2px 3px rgba(0,0,0,.38)!important;
+}
+#nante-game-ui .nante-piece.blue{--piece-color:#087cff;--piece-dark:#004caa}
+#nante-game-ui .nante-piece.green{--piece-color:#00bd4d;--piece-dark:#006b2c}
+#nante-game-ui .nante-piece.yellow{--piece-color:#ffd400;--piece-dark:#a86d00}
+#nante-game-ui .nante-piece.red{--piece-color:#f00018;--piece-dark:#8e0011}
+#nante-game-ui .nante-piece.is-legal{
+  outline:0!important;
+  outline-offset:0!important;
+  filter:drop-shadow(0 0 5px #f5ff80) drop-shadow(0 0 11px rgba(235,255,90,.9)) drop-shadow(0 5px 3px rgba(0,0,0,.62))!important;
+  animation:nante-pawn-ready .8s ease-in-out infinite alternate;
+}
+#nante-game-ui .nante-piece.is-selected{
+  outline:0!important;
+  outline-offset:0!important;
+  filter:drop-shadow(0 0 7px #fff) drop-shadow(0 0 13px rgba(235,255,90,.95)) drop-shadow(0 6px 3px rgba(0,0,0,.65))!important;
+  transform:translateY(-10px) scale(1.12)!important;
+}
+#nante-game-ui .nante-centre{background:transparent!important;border:0!important;box-shadow:none!important}
+#nante-game-ui .nante-centre>*:not(.nante-finished-pieces){display:none!important}
+#nante-game-ui .nante-centre .nante-finished-pieces{background:transparent!important;border:0!important;box-shadow:none!important}
+
+#nante-game-ui .nante-home .nante-finished-pieces{width:100%;max-width:100%;min-height:10%;max-height:20%;flex:0 0 auto;gap:2px;overflow:hidden}
+#nante-game-ui .nante-home .nante-finished-pieces .nante-piece{width:16px;height:20px;max-width:16px;max-height:20px;min-width:5px;min-height:7px}
+
+
+/* NANTE 2.16 — restrained piece selection, fixed dice and smooth board camera */
+#nante-game-ui .nante-piece.is-legal{
+  outline:0!important;outline-offset:0!important;
+  filter:drop-shadow(0 0 5px rgba(235,255,100,.95))!important;
+  animation:nante-pawn-ready 1.05s ease-in-out infinite alternate;
+}
+#nante-game-ui .nante-piece.is-selected{
+  outline:0!important;outline-offset:0!important;
+  filter:drop-shadow(0 0 7px rgba(255,255,255,.95)) drop-shadow(0 0 10px rgba(235,255,100,.9))!important;
+  transform:translateY(-5px) scale(1.06)!important;
+}
+#nante-game-ui .ficha-cell .nante-piece{width:70%;height:91%;max-width:54px;max-height:64px;transform:none!important}
+#nante-game-ui .nante-board-frame{position:relative;overflow:hidden;isolation:isolate}
+#nante-game-ui .nante-board{transform-origin:0 0;transition:transform .72s cubic-bezier(.2,.72,.18,1);will-change:transform}
+#nante-game-ui .nante-zoom-out{position:absolute;z-index:20;top:12px;right:12px;min-height:40px;padding:9px 15px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(8,25,20,.9);color:#f5f8ed;font:700 12px Manrope,sans-serif;box-shadow:0 5px 18px rgba(0,0,0,.22);backdrop-filter:blur(10px)}
+#nante-game-ui .nante-zoom-out[hidden]{display:none!important}
+#nante-game-ui .nante-die.reroll-target{filter:brightness(1.08);box-shadow:0 0 0 3px rgba(221,255,112,.92),0 0 20px rgba(221,255,112,.55)!important;z-index:2}
+#nante-game-ui .nante-die.reroll-dim{opacity:.38;filter:saturate(.55);box-shadow:none!important}
+#nante-game-ui .nante-die.rolling{transform:none!important}
+@media(max-width:600px){#nante-game-ui .nante-zoom-out{top:7px;right:7px;min-height:34px;padding:7px 11px;font-size:11px}}
+
+/* Nante finish square: the central X is the tenth and final space. */
+#nante-game-ui .nante-centre{position:relative!important;overflow:hidden!important}
+#nante-game-ui .nante-centre>.nante-cell-label{display:flex!important;position:relative;z-index:1;align-items:center;justify-content:center;font-weight:1000;font-size:clamp(10px,2vw,22px);color:#f2d27a}
+#nante-game-ui .nante-centre>.nante-piece-layer{display:flex!important;z-index:3}
+
+
+/* Nante 2.19 — correct side FICHA lettering and keep the central X invisible. */
+#nante-game-ui .ficha-left-rotated .nante-cell-label{transform:rotate(90deg)!important;}
+#nante-game-ui .ficha-right-rotated .nante-cell-label{transform:rotate(-90deg)!important;}
+#nante-game-ui .nante-centre>.nante-cell-label{display:none!important;}
