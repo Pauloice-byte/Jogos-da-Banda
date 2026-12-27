@@ -807,3 +807,22 @@
 #nante-game-ui .ficha-left-rotated .nante-cell-label{transform:rotate(90deg)!important;}
 #nante-game-ui .ficha-right-rotated .nante-cell-label{transform:rotate(-90deg)!important;}
 #nante-game-ui .nante-centre>.nante-cell-label{display:none!important;}
+
+
+/* Angolan Burro — reuses the Sueca felt table and card treatment. */
+.burro-modal{width:min(100%,820px)}
+.burro-modal .burro-table{height:330px}
+.burro-modal .burro-letters{display:block;color:#d4f36a;font:900 9px Manrope;letter-spacing:2px;min-height:11px;margin-top:3px;text-shadow:0 1px 8px #d4f36a55}
+.burro-modal .burro-eliminated{opacity:.38;filter:grayscale(1)}
+.burro-modal .burro-eliminated .burro-letters{color:#ff7777;text-decoration:line-through}
+.burro-modal .burro-scorebar .score-divider{font-size:11px;color:var(--lime)}
+.burro-human-status{display:flex;align-items:center;justify-content:space-between;margin:12px 2px 0;padding:8px 11px;border:1px solid #d4f36a30;border-radius:11px;background:#d4f36a0a}
+.burro-human-status>div{display:flex;align-items:center;gap:12px}.burro-human-status>b,.burro-human-status>div>b{font:800 10px Manrope}.burro-human-status>small{font-size:9px;color:var(--muted)}
+.burro-chupa-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding:10px 12px;border:1px solid #f0b94b55;border-radius:13px;background:#f0b94b12}
+.burro-chupa-wrap p{margin:0;color:#f4d69a;font-size:9px;line-height:1.45}
+.burro-chupa-button{flex:0 0 auto;min-width:112px;padding:12px 20px;border:0;border-radius:11px;background:#f0b94b;color:#35240a;font:900 13px Manrope;letter-spacing:1.5px;box-shadow:0 5px 18px #f0b94b33;cursor:pointer}
+.burro-chupa-button:active{transform:scale(.97)}
+.burro-result-letters{color:var(--lime);letter-spacing:3px}
+.burro-modal .sueca-hand{height:clamp(105px,18vh,150px);min-height:clamp(105px,18vh,150px);justify-content:center;align-items:flex-start;gap:0;padding:8px 5px 0;overflow-x:auto;overflow-y:hidden}.burro-modal .sueca-hand .sueca-card{width:clamp(42px,6vw,56px);height:clamp(62px,9vw,80px);margin-left:calc(-1 * var(--fan-overlap,29px));flex:0 0 auto}.burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}.burro-modal .sueca-hand .sueca-card.is-playable{outline:2px solid #d4f36a;outline-offset:1px;box-shadow:0 0 0 3px #d4f36a22,0 8px 17px #0007;cursor:pointer}
+.burro-modal .sueca-hand .sueca-card:not(.is-playable){opacity:.62}
+@media(max-width:700px){.burro-modal .sueca-hand{height:clamp(94px,16vh,126px);min-height:clamp(94px,16vh,126px);padding:6px 3px 0}.burro-modal .sueca-hand .sueca-card{width:clamp(42px,12vw,53px);height:clamp(62px,17vw,76px);margin-left:calc(-1 * var(--fan-overlap,27px))}.burro-modal .sueca-hand .sueca-card:first-child{margin-left:0}.burro-modal .burro-table{height:292px}.burro-modal .burro-human-status{margin-top:8px;padding:6px 8px}.burro-modal .burro-chupa-wrap{padding:8px;gap:7px}.burro-chupa-button{min-width:92px;padding:11px 14px}.burro-modal .burro-letters{font-size:8px;letter-spacing:1.5px}}
