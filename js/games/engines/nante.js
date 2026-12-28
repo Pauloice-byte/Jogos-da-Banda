@@ -93,13 +93,9 @@ export function executeNanteMovement(players,player,piece,value,route="circuit")
   }
   const total=piece.progress+value;
   if(route==='finish'){
-    // One square before the large FICHA, the finish choice always starts at I;
-    // the die's remaining pips are intentionally not carried into the lane.
-    if(piece.progress===FINISH_ENTRY_PROGRESS-1&&value>=2){
-      piece.route='finish';piece.progress=FINISH_LANE_FIRST_PROGRESS;piece.finished=false;result.moved=true;return result;
-    }
-    if(piece.progress!==FINISH_ENTRY_PROGRESS||total>FINISH_COMPLETE_PROGRESS){result.blocked=true;return result;}
-    piece.route='finish';piece.progress=total;piece.finished=total===FINISH_COMPLETE_PROGRESS;result.moved=true;return result;
+    if(total<FINISH_ENTRY_PROGRESS||total>FINISH_COMPLETE_PROGRESS){result.blocked=true;return result;}
+    piece.route='finish';piece.progress=Math.max(FINISH_LANE_FIRST_PROGRESS,total);
+    piece.finished=piece.progress===FINISH_COMPLETE_PROGRESS;result.moved=true;return result;
   }
   const destination=(player.start+(total%TRACK_LENGTH))%TRACK_LENGTH;
   if(SAFE_INDICES.includes(destination)&&getPiecesOnSafeSpace(players,destination)>=SAFE_CAPACITY){result.blocked=true;return result;}
@@ -118,9 +114,9 @@ function validateRoute(player,piece,value,route){
     if(piece.progress+value>FINISH_COMPLETE_PROGRESS)throw new Error('O resultado ultrapassa a casa X.');
     return;
   }
-  if(piece.progress===FINISH_ENTRY_PROGRESS-1&&value>=2)return;
-  if(piece.progress!==FINISH_ENTRY_PROGRESS)throw new Error('Só podes entrar no percurso final junto à FICHA grande.');
-  if(piece.progress+value>FINISH_COMPLETE_PROGRESS)throw new Error('O resultado ultrapassa a casa X.');
+  const total=piece.progress+value;
+  if(total<FINISH_ENTRY_PROGRESS)throw new Error('Ainda não chegaste à FICHA grande.');
+  if(total>FINISH_COMPLETE_PROGRESS)throw new Error('O resultado ultrapassa a casa X.');
 }
 export function rollNanteDice(state,values){
   if(state.phase!=="playing"||state.dice||state.pendingBonus||state.finishBonusPending)throw new Error("Não podes lançar os dados agora.");
@@ -132,10 +128,9 @@ export function rollNanteDice(state,values){
     player.firstSixUsed=true;
     const pieces=player.pieces.filter(p=>p.progress<0&&!p.finished).slice(0,2);
     pieces.forEach(piece=>executeNanteMovement(next.players,player,piece,6));
-    values.forEach((value,index)=>{if(value===6){next.usedDice[index]=true;next.rerollPending[index]=true;}});
-    if(values[0]===6&&values[1]===6)next.doublesPending=false;
-    next.message="Primeiro seis! Duas peças entram em jogo. Lança novamente o dado que mostrou seis.";
-    if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);
+    const sixIndex=values.indexOf(6);if(sixIndex>=0){next.usedDice[sixIndex]=true;next.rerollPending[sixIndex]=true;}
+    next.message="Primeiro seis! Duas peças entram em jogo. Usa o outro dado.";
+    if(next.usedDice.every(Boolean))nextTurn(next);
   }else next.message=`Dados: ${values[0]} e ${values[1]}.`;
   next.lastAction="roll";return next;
 }
@@ -145,11 +140,12 @@ function armFinishBonus(state,player,winningPiece){
     state.message=`${player.name} chegou à casa X! Escolhe outra peça para avançar 10 casas.`;
   }
 }
-export function applyNanteFinishBonus(state,pieceId){
+export function applyNanteFinishBonus(state,pieceId,route='circuit'){
   if(!state.finishBonusPending)throw new Error('Não existe bónus de 10 casas pendente.');
   const next=clone(state),player=currentPlayer(next),piece=player.pieces.find(p=>p.id===pieceId);
   if(!piece||piece.finished||piece.progress<0)throw new Error('Escolhe outra peça que já esteja no percurso.');
-  const result=executeNanteMovement(next.players,player,piece,10,'circuit');
+  if(route==='finish')validateRoute(player,piece,10,route);
+  const result=executeNanteMovement(next.players,player,piece,10,route);
   if(!result.moved)throw new Error('Esta peça não pode avançar 10 casas sem ultrapassar o percurso final.');
   next.finishBonusPending=false;
   if(result.captured.length){next.bonusQueue+=result.captured.length;next.pendingBonus=true;next.message=`Bónus de 10 casas! Captura: escolhe uma peça para o bónus adicional de 20.`;}
@@ -164,7 +160,7 @@ export function useNanteDie(state,index,pieceId,route="circuit"){
   validateRoute(player,piece,value,route);
   const result=executeNanteMovement(next.players,player,piece,value,route);
   if(!result.moved)throw new Error("Movimento inválido ou bloqueado.");
-  next.usedDice[index]=true;if(value===6&&!next.doublesPending)next.rerollPending[index]=true;armDoublesReroll(next);next.lastAction="move";
+  next.usedDice[index]=true;if(value===6)next.rerollPending[index]=true;armDoublesReroll(next);next.lastAction="move";
   if(result.captured.length){next.bonusQueue+=result.captured.length;next.pendingBonus=true;next.message=`Captura! ${result.captured.length} peça(s). Escolhe uma peça para o bónus de 20.`;}
   else next.message=piece.finished?"Peça chegou à casa X!":"Movimento realizado.";
   if(piece.finished&&player.pieces.some(p=>p.id!==piece.id&&p.progress>=0&&!p.finished))armFinishBonus(next,player,piece);
@@ -178,7 +174,7 @@ export function combineNanteDice(state,pieceId,route="circuit"){
   validateRoute(player,piece,value,route);
   const result=executeNanteMovement(next.players,player,piece,value,route);
   if(!result.moved)throw new Error("Movimento inválido ou bloqueado.");
-  next.usedDice=[true,true];next.dice.forEach((die,index)=>{if(die===6&&!next.doublesPending)next.rerollPending[index]=true;});armDoublesReroll(next);next.lastAction="combine";
+  next.usedDice=[true,true];next.dice.forEach((die,index)=>{if(die===6)next.rerollPending[index]=true;});armDoublesReroll(next);next.lastAction="combine";
   if(result.captured.length){next.bonusQueue+=result.captured.length;next.pendingBonus=true;next.message=`Captura! ${result.captured.length} peça(s). Escolhe uma peça para o bónus de 20.`;}
   else next.message=piece.finished?"Peça chegou à casa X!":"Movimento realizado.";
   if(piece.finished&&player.pieces.some(p=>p.id!==piece.id&&p.progress>=0&&!p.finished))armFinishBonus(next,player,piece);
@@ -187,9 +183,10 @@ export function combineNanteDice(state,pieceId,route="circuit"){
 }
 export function passNanteDie(state,index){
   if(!state.dice||state.usedDice[index]||state.pendingBonus)throw new Error("Este dado não está disponível.");
-  const next=clone(state);next.usedDice[index]=true;if(next.dice[index]===6&&!next.doublesPending)next.rerollPending[index]=true;armDoublesReroll(next);next.message="Não existe movimento possível com este dado.";if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);return next;
+  const next=clone(state);next.usedDice[index]=true;if(next.dice[index]===6)next.rerollPending[index]=true;armDoublesReroll(next);next.message="Não existe movimento possível com este dado.";if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);return next;
 }
 export function rerollNanteDice(state,indices,values){
+  if(!state.usedDice.every(Boolean))throw new Error('Joga os dois dados antes de lançar novamente.');
   if(!state.dice||!Array.isArray(indices)||!indices.length||!Array.isArray(values)||values.length!==2)throw new Error("Não existe dado para lançar novamente.");
   const next=clone(state);
   for(const index of indices){
