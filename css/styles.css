@@ -927,12 +927,13 @@
 
 
 
-/* NANTE v3.0 — enlarge the playable route inside the unchanged green table.
-   Track and finishing cells move radially outward; the four home bases and
-   the green board itself keep their original dimensions. */
+/* NANTE v3.0 — extend the playable route to the green table's perimeter.
+   The green table and home-base outlines remain the same size. The track and
+   finish-lane cells are pushed farther outward so the outer edge of each Big
+   Ficha aligns with the edge of the green playing surface. */
 #nante-game-ui .nante-cell.track-cell,
 #nante-game-ui .nante-cell.nante-finish-cell{
-  transform:translate(var(--board-out-x,0),var(--board-out-y,0)) scale(1.08);
+  transform:translate(var(--board-out-x,0),var(--board-out-y,0)) scale(1.12);
   transform-origin:center;
   z-index:2;
 }
