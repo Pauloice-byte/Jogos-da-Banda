@@ -194,7 +194,7 @@ export function rerollNanteDice(state,indices,values){
     const value=values[index];if(!Number.isInteger(value)||value<1||value>6)throw new Error("Resultado do dado inválido.");
     next.dice[index]=value;next.lastDice[index]=value;next.usedDice[index]=false;next.rerollPending[index]=false;
   }
-  next.doublesPending=next.dice[0]===next.dice[1];
+  next.doublesPending=indices.length===2&&indices.includes(0)&&indices.includes(1)&&next.dice[0]===next.dice[1];
   next.message="Dado lançado novamente.";next.lastAction="reroll";
   if(next.usedDice.every(Boolean)&&!next.rerollPending.some(Boolean))nextTurn(next);
   return next;
