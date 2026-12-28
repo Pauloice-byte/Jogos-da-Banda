@@ -613,7 +613,14 @@ function animateNanteDice(values,duration=2900,indices=[0,1]){
       {transform:`rotateX(${spinsX}deg) rotateY(${spinsY}deg) rotateZ(${spinsZ}deg)`}
     ],{duration,easing:'cubic-bezier(.16,.78,.18,1)'});
     return tumble.finished.catch(()=>{}).then(()=>{
-      cube.style.transform=end;die.style.transform='';die.classList.remove('rolling');tumble.cancel();
+      tumble.cancel();
+      cube.getAnimations().forEach(animation=>animation.cancel());
+      cube.dataset.dieResult=String(value);
+      cube.style.setProperty('--cube-end',end);
+      cube.style.transition='none';
+      cube.style.transform=end;
+      die.style.transform='';
+      die.classList.remove('rolling');
     });
   });
   return Promise.all(spinPromises);
@@ -625,16 +632,15 @@ async function nanteRerollPendingDice(){
   const values=[...nanteState.dice];
   indices.forEach(i=>values[i]=1+nanteRandomInt(6));
   nanteRolling=true;nanteSound('roll');renderNante();
-  await animateNanteDice(values,2900,indices);
   nanteState=rerollNanteDice(nanteState,indices,values);
+  await animateNanteDice(nanteState.dice,2900,indices);
   for(const index of indices){if(!nanteState.usedDice[index]&&!getNanteLegalPieces(nanteState,nanteState.dice[index]).length)nanteState=passNanteDie(nanteState,index);}
   nanteRolling=false;nanteSelectedDie=null;nanteSelectedPiece=null;renderNante();
 }
 async function nanteLaunchDice(){
   if(!nanteState||nanteState.dice||nanteRolling||nanteState.phase!=='playing'||getNanteCurrentPlayer(nanteState).id!==nanteHumanColor)return;
   nanteRolling=true;nanteSound('roll');renderNante();const values=[1+nanteRandomInt(6),1+nanteRandomInt(6)];
-  await animateNanteDice(values);
-  try{nanteState=rollNanteDice(nanteState,values);}catch(e){nanteHandleError(e);}
+  try{nanteState=rollNanteDice(nanteState,values);await animateNanteDice(nanteState.dice);}catch(e){nanteHandleError(e);}
   finally{nanteRolling=false;nanteSelectedDie=null;nanteSelectedPiece=null;if(nanteState?.dice&&getNanteCurrentPlayer(nanteState).id===nanteHumanColor){for(let i=0;i<2&&nanteState.dice&&getNanteCurrentPlayer(nanteState).id===nanteHumanColor;i++){if(!nanteState.usedDice[i]&&!getNanteLegalPieces(nanteState,nanteState.dice[i]).length)nanteState=passNanteDie(nanteState,i);}}renderNante();scheduleNanteAi();}
 }
 function nanteResolveAiFinishBonus(playerId){
@@ -654,28 +660,53 @@ function scheduleNanteAi(){
   if(nanteAiTimer)clearTimeout(nanteAiTimer);if(!nanteState||nanteState.phase!=='playing'||getNanteCurrentPlayer(nanteState).id===nanteHumanColor)return;
   nanteAiTimer=setTimeout(async()=>{
     const player=getNanteCurrentPlayer(nanteState);
-    if(!nanteState.dice){nanteRolling=true;nanteSound('roll');renderNante();const vals=[1+nanteRandomInt(6),1+nanteRandomInt(6)];await animateNanteDice(vals);nanteState=rollNanteDice(nanteState,vals);nanteRolling=false;renderNante();await new Promise(r=>setTimeout(r,650));if(nanteState.rerollPending?.some(Boolean))await nanteRerollPendingDice();}
-    if(nanteState.rerollPending?.some(Boolean))await nanteRerollPendingDice();
-    if(nanteState.finishBonusPending)nanteResolveAiFinishBonus(player.id);
+    if(!nanteState.dice){
+      nanteRolling=true;nanteSound('roll');renderNante();
+      const vals=[1+nanteRandomInt(6),1+nanteRandomInt(6)];
+      nanteState=rollNanteDice(nanteState,vals);
+      await animateNanteDice(nanteState.dice);
+      nanteRolling=false;renderNante();
+      await new Promise(r=>setTimeout(r,650));
+    }
+    if(nanteState.finishBonusPending) nanteResolveAiFinishBonus(player.id);
     if(nanteState.pendingBonus) nanteResolveAiBonus(player.id);
-    else if(nanteState.dice){for(let i=0;i<2&&getNanteCurrentPlayer(nanteState).id!==nanteHumanColor&&nanteState.dice;i++){
-      if(nanteState.usedDice[i])continue;const cp=getNanteCurrentPlayer(nanteState),legal=getNanteLegalPieces(nanteState,nanteState.dice[i]);
-      if(!legal.length){nanteState=passNanteDie(nanteState,i);if(nanteState.rerollPending?.some(Boolean)){await nanteRerollPendingDice();if(!nanteState.usedDice[i]){i--;continue;}}continue;}
-      const value=nanteState.dice[i];
-      const scorePiece=piece=>{
-        const total=piece.progress+value,canFinish=piece.progress>=0&&piece.progress<TRACK_LENGTH&&total>=75&&total<=85;
-        const destination=(cp.start+total)%TRACK_LENGTH;
-        const captures=!SAFE_INDICES.includes(destination)?nanteState.players.filter(op=>op.id!==cp.id).reduce((sum,op)=>sum+op.pieces.filter(ep=>ep.progress>=0&&ep.progress<TRACK_LENGTH&&((op.start+ep.progress)%TRACK_LENGTH)===destination).length,0):0;
-        return (piece.route==='finish'?500+piece.progress:0)+(canFinish?10000:0)+captures*180+piece.progress;
-      };
-      const chosen=[...legal].sort((x,y)=>scorePiece(y)-scorePiece(x))[0],total=chosen.progress+value,route=chosen.route==='finish'?'circuit':(chosen.progress>=0&&total>=75&&total<=85?'finish':'circuit');
-      nanteState=useNanteDie(nanteState,i,chosen.id,route);animateNantePiece(cp.id,chosen.id);nanteSound(nanteState.pendingBonus?'capture':'move');if(nanteState.finishBonusPending)nanteResolveAiFinishBonus(cp.id);if(nanteState.pendingBonus)nanteResolveAiBonus(cp.id);
-      if(nanteState.rerollPending?.some(Boolean)){await nanteRerollPendingDice();if(!nanteState.usedDice[i]){i--;continue;}}
-      renderNante();await new Promise(r=>setTimeout(r,3800));if(nanteState.phase==='finished'||getNanteCurrentPlayer(nanteState).id===nanteHumanColor)break;
-    }}
+    if(nanteState.dice){
+      while(nanteState.dice&&getNanteCurrentPlayer(nanteState).id!==nanteHumanColor&&nanteState.phase==='playing'){
+        const i=nanteState.usedDice.findIndex(used=>!used);
+        if(i<0){
+          if(nanteState.rerollPending?.some(Boolean)){
+            await nanteRerollPendingDice();renderNante();
+            await new Promise(r=>setTimeout(r,650));
+            continue;
+          }
+          break;
+        }
+        const cp=getNanteCurrentPlayer(nanteState),legal=getNanteLegalPieces(nanteState,nanteState.dice[i]);
+        if(!legal.length){nanteState=passNanteDie(nanteState,i);renderNante();continue;}
+        const value=nanteState.dice[i];
+        const scorePiece=piece=>{
+          const total=piece.progress+value,canFinish=piece.progress>=0&&piece.progress<TRACK_LENGTH&&total>=75&&total<=85;
+          const destination=(cp.start+total)%TRACK_LENGTH;
+          const captures=!SAFE_INDICES.includes(destination)?nanteState.players.filter(op=>op.id!==cp.id).reduce((sum,op)=>sum+op.pieces.filter(ep=>ep.progress>=0&&ep.progress<TRACK_LENGTH&&((op.start+ep.progress)%TRACK_LENGTH)===destination).length,0):0;
+          return (piece.route==='finish'?500+piece.progress:0)+(canFinish?10000:0)+captures*180+piece.progress;
+        };
+        const chosen=[...legal].sort((x,y)=>scorePiece(y)-scorePiece(x))[0];
+        const total=chosen.progress+value;
+        const route=chosen.route==='finish'?'circuit':(chosen.progress>=0&&total>=75&&total<=85?'finish':'circuit');
+        nanteState=useNanteDie(nanteState,i,chosen.id,route);
+        animateNantePiece(cp.id,chosen.id);
+        nanteSound(nanteState.pendingBonus?'capture':'move');
+        if(nanteState.finishBonusPending) nanteResolveAiFinishBonus(cp.id);
+        if(nanteState.pendingBonus) nanteResolveAiBonus(cp.id);
+        renderNante();
+        await new Promise(r=>setTimeout(r,3800));
+        if(nanteState.phase==='finished'||getNanteCurrentPlayer(nanteState).id===nanteHumanColor)break;
+      }
+    }
     renderNante();scheduleNanteAi();
   },3800);
 }
+
 function nanteResetBoardZoom(){
   const board=$('nante-board'),button=$('nante-zoom-out');
   if(board){board.style.transform='';board.style.transformOrigin='';board.classList.remove('is-zoomed');}
@@ -700,7 +731,6 @@ function nanteZoomToSelectedPiece(){
   requestAnimationFrame(()=>{board.style.transition=previousTransition;board.style.transform=`translate3d(${dx}px,${dy}px,0) scale(${scale})`;});
   if(button)button.hidden=false;
 }
-
 function renderNante(){
   if(!nanteState){renderNanteSetup();return;}if(!$('nante-board'))nanteBuildBoard();
   const player=getNanteCurrentPlayer(nanteState),isOver=nanteState.phase==='finished',humanTurn=player.id===nanteHumanColor;
