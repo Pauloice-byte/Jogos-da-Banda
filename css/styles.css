@@ -925,3 +925,16 @@
 #burro-modal .trick-play .sueca-card.is-new-play{animation:card-land .24s cubic-bezier(.2,.8,.2,1) both!important}
 @media(prefers-reduced-motion:reduce){#burro-modal .trick-play .sueca-card.is-new-play{animation:none!important}}
 
+
+
+/* NANTE v3.0 — enlarge the playable route inside the unchanged green table.
+   Track and finishing cells move radially outward; the four home bases and
+   the green board itself keep their original dimensions. */
+#nante-game-ui .nante-cell.track-cell,
+#nante-game-ui .nante-cell.nante-finish-cell{
+  transform:translate(var(--board-out-x,0),var(--board-out-y,0)) scale(1.08);
+  transform-origin:center;
+  z-index:2;
+}
+#nante-game-ui .nante-cell.track-cell.move-preview,
+#nante-game-ui .nante-cell.nante-finish-cell.move-preview{z-index:12}
