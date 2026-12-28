@@ -939,3 +939,29 @@
 }
 #nante-game-ui .nante-cell.track-cell.move-preview,
 #nante-game-ui .nante-cell.nante-finish-cell.move-preview{z-index:12}
+
+
+/* NANTE 3.1 — consistent shadow-free playing pieces in every board location. */
+#nante-game-ui .nante-piece,
+#nante-game-ui .nante-piece::before,
+#nante-game-ui .nante-piece::after,
+#nante-game-ui .nante-piece .pawn-body,
+#nante-game-ui .nante-piece .pawn-collar,
+#nante-game-ui .nante-piece .pawn-head {
+  box-shadow: none !important;
+  filter: none !important;
+}
+#nante-game-ui .nante-piece {
+  width: clamp(12px, 3.5vw, 44px) !important;
+  height: clamp(16px, 4.6vw, 58px) !important;
+  min-width: 12px !important;
+  min-height: 16px !important;
+  max-width: 44px !important;
+  max-height: 58px !important;
+  aspect-ratio: .76 !important;
+}
+#nante-game-ui .nante-piece.is-legal {
+  box-shadow: none !important;
+  filter: brightness(1.25) saturate(1.25) !important;
+  animation: none !important;
+}
