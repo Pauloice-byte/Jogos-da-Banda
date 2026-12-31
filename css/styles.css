@@ -1044,3 +1044,17 @@
 .brand-art-card-b{background:linear-gradient(145deg,#e9d8d1,#c28c7e);transform:translate(100px,25px) rotate(16deg)}
 .brand-art-token{position:absolute;right:12%;bottom:17%;font:800 12px Manrope;letter-spacing:3px;color:#d4f36a}
 @media(prefers-reduced-motion:reduce){.feature-carousel-media{transition:none}}
+
+/* v2.31.0: carousel media is the single changing slide; no permanent art overlay. */
+.feature-carousel{isolation:isolate;position:relative;overflow:hidden}
+.feature-carousel-media{position:absolute;inset:0 0 0 27%;z-index:1;overflow:hidden;opacity:1;transition:opacity .62s cubic-bezier(.22,.61,.36,1),filter .62s ease;will-change:opacity;pointer-events:none}
+.feature-carousel-media.carousel-fade-out{opacity:0;filter:blur(2px)}
+.feature-carousel-media>img,.feature-carousel-media>video{display:block;width:100%;height:100%;object-fit:cover;opacity:.9}
+.feature-carousel-media .feature-art{right:0;top:0;width:100%;height:100%;opacity:1;z-index:1;pointer-events:none}
+.feature-carousel:after{z-index:2;pointer-events:none;background:linear-gradient(90deg,#1e2b31 0%,#1e2b31ed 40%,#1e2b3180 72%,#1e2b3140 100%)}
+.feature-carousel .feature-copy{z-index:3}
+html.jdb-app-installed #header-install-button,html.jdb-app-installed #home-install-card,html.jdb-app-installed #install-app-button{display:none!important}
+@media(max-width:600px){.feature-carousel-media{inset:0 0 0 19%}.feature-carousel:after{background:linear-gradient(90deg,#1e2b31 0%,#1e2b31ed 43%,#1e2b3178 100%)}}
+@media(prefers-reduced-motion:reduce){.feature-carousel-media{transition:none}}
+
+@media (display-mode:standalone),(display-mode:fullscreen){#header-install-button,#home-install-card,#install-app-button{display:none!important}}
