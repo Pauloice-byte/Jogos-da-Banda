@@ -965,3 +965,22 @@
   filter: brightness(1.25) saturate(1.25) !important;
   animation: none !important;
 }
+
+
+/* Guest browsing and account access */
+.guest-join-card{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:18px 0 8px;padding:18px 20px;border:1px solid #d4f36a35;border-radius:17px;background:linear-gradient(105deg,#27372f,#202e32)}
+.guest-join-copy{display:grid;gap:6px;max-width:520px}
+.guest-join-copy>b{font:800 15px Manrope;color:var(--ink)}
+.guest-join-copy>small{font-size:10px;line-height:1.6;color:var(--muted)}
+.guest-join-actions{display:flex;flex-direction:column;align-items:stretch;gap:3px;flex:none}
+.guest-join-actions .primary-button{min-height:38px;white-space:nowrap}
+.guest-join-actions .text-button{margin:5px 0 0}
+.auth-remember{display:flex;align-items:center;gap:9px;margin:3px 0 10px;color:#cbd4d2;cursor:pointer}
+.modal .auth-remember input{appearance:auto;width:17px;height:17px;flex:none;margin:0;padding:0;accent-color:var(--lime);border:0;background:transparent}
+.auth-remember span{font-size:10px;line-height:1.4}
+@media(max-width:650px){
+  .guest-join-card{align-items:flex-start;flex-direction:column;gap:13px;padding:16px}
+  .guest-join-actions{width:100%}
+  .guest-join-actions .primary-button{width:100%;justify-content:space-between}
+  .guest-join-actions .text-button{align-self:center}
+}
