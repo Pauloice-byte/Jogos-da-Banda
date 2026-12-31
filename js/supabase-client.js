@@ -1,54 +1,29 @@
 import { CONFIG } from "./config.js";
 
-const REMEMBER_SESSION_KEY = "jdb.remember-session";
-
-function storagePair() {
-  const remember = window.localStorage.getItem(REMEMBER_SESSION_KEY) === "true";
-  return remember
-    ? { preferred: window.localStorage, fallback: window.sessionStorage }
-    : { preferred: window.sessionStorage, fallback: window.localStorage };
-}
-
-// Supabase stores its session through this adapter. The checkbox on the
-// authentication form decides whether the session survives browser closure.
+// Keep the Supabase session in durable storage. sessionStorage is cleared in
+// some Android/PWA webview restore paths and caused refreshes to look like logouts.
 const authStorage = {
   getItem(key) {
-    const { preferred, fallback } = storagePair();
-    let value = preferred.getItem(key);
+    let value = window.localStorage.getItem(key);
     if (value === null) {
-      value = fallback.getItem(key);
-      if (value !== null) {
-        preferred.setItem(key, value);
-        fallback.removeItem(key);
-      }
+      value = window.sessionStorage.getItem(key);
+      if (value !== null) { window.localStorage.setItem(key, value); window.sessionStorage.removeItem(key); }
     }
     return value;
   },
-  setItem(key, value) {
-    const { preferred, fallback } = storagePair();
-    preferred.setItem(key, value);
-    fallback.removeItem(key);
-  },
-  removeItem(key) {
-    window.localStorage.removeItem(key);
-    window.sessionStorage.removeItem(key);
-  }
+  setItem(key, value) { window.localStorage.setItem(key, value); window.sessionStorage.removeItem(key); },
+  removeItem(key) { window.localStorage.removeItem(key); window.sessionStorage.removeItem(key); }
 };
 
-export function setRememberSession(remember) {
-  if (remember) window.localStorage.setItem(REMEMBER_SESSION_KEY, "true");
-  else window.localStorage.removeItem(REMEMBER_SESSION_KEY);
+export function setRememberSession(_remember) {
+  // Session persistence is always enabled; refreshing or reopening the app
+  // must not silently sign the player out. Explicit sign-out still clears it.
 }
 
 let client = null;
 if (CONFIG.isConfigured && window.supabase?.createClient) {
   client = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, {
-    auth: {
-      storage: authStorage,
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true
-    }
+    auth: { storage: authStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
 }
 

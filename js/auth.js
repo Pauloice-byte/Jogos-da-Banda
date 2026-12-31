@@ -29,7 +29,11 @@ export async function loadProfile(user) {
 }
 export function onAuthChange(callback) {
   if (!isSupabaseReady) return () => {};
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => callback(session?.user || null));
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const user = session?.user || null;
+    // Defer application work until Supabase has released its auth lock.
+    Promise.resolve().then(() => callback(user));
+  });
   return () => data.subscription.unsubscribe();
 }
 export async function getCurrentUser() {

@@ -17,6 +17,10 @@ let deferredInstallPrompt = null;
 let installPromptBusy = false;
 let pendingGameId = null;
 let selectedPreviewGameId = null;
+let selectedPreviewRoom = null;
+let activeTableNumber = null;
+let carouselTimeout = null;
+let pwaInstalled = false;
 let featureCarouselItems = [];
 let featureCarouselIndex = 0;
 let featureCarouselTimer = null;
@@ -41,6 +45,7 @@ let nanteAudioContext = null;
 let nanteAnimatedPiece = null;
 let nantePendingMotion = null;
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const isInstalled = () => pwaInstalled || isStandalone() || localStorage.getItem("jdb-pwa-installed") === "true";
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const translations = {
   pt: { guest:"jogador", home:"Início", gamePending:"Este jogo ainda está a ser preparado. Estamos a confirmar as regras e a desenvolver a experiência antes de abrir as partidas.", notify:"A lista de notificações será activada numa próxima versão.", premium:"A subscrição Premium é activada manualmente pela administração. Pagamentos automáticos ainda não estão disponíveis.", signedIn:"Sessão iniciada.", signedOut:"Sessão terminada.", loginLabel:"Entrar ou criar conta", logout:"Terminar sessão", visitor:"Visitante", emailHint:"Entra para sincronizar a tua conta", language:"Português", installApp:"Instalar aplicação", installAction:"Instalar", installCardTitle:"Leva a Banda contigo.", installCardText:"Instala a aplicação para abrir mais rápido, directamente do teu ecrã inicial.", installReady:"Disponível", installUnavailable:"Ver instruções", installDone:"Aplicação instalada", installModalTitle:"Instala a aplicação.", installModalText:"Adiciona Jogos da Banda ao teu ecrã inicial para uma experiência mais rápida e imersiva.", gotIt:"Entendi", iosInstall:"No Safari, toca em Partilhar e escolhe ‘Adicionar ao ecrã principal’. Depois confirma em ‘Adicionar’.", androidInstall:"Se a janela de instalação não aparecer, abre o menu do Chrome (⋮) e escolhe ‘Instalar aplicação’ ou ‘Adicionar ao ecrã inicial’.", desktopInstall:"Usa o ícone de instalação na barra de endereço do teu navegador, ou procura ‘Instalar Jogos da Banda’ no menu do navegador.", installedMessage:"Jogos da Banda já está instalado neste dispositivo.", installFailed:"Não foi possível abrir a instalação. Consulta as instruções.", about:"Jogos da Banda é uma plataforma de jogos criada para aproximar pessoas através dos clássicos que fazem parte da nossa cultura." },
@@ -170,6 +175,9 @@ function showGame(gameId) {
   const game = getGame(gameId);
   if (!game) return;
   selectedPreviewGameId = gameId;
+  selectedPreviewRoom = null;
+  activeTableNumber = null;
+  showActiveTableNumber();
   const index = games.indexOf(game) + 1;
   $("game-modal-kicker").textContent = `${state.language === "pt" ? "JOGO" : "GAME"} / ${String(index).padStart(2, "0")}`;
   $("game-modal-title").textContent = game.name;
@@ -190,60 +198,125 @@ async function loadGamePreview(gameId) {
   if (!isSupabaseReady) return;
   try {
     const {data,error}=await supabase.from("game_previews").select("preview_url").eq("game_id",gameId).maybeSingle();
-    if(error||!data?.preview_url) return;
+    if(error||!data?.preview_url||selectedPreviewGameId!==gameId||$("game-modal").classList.contains("hidden")) return;
     const video=$("game-preview-video"); video.src=data.preview_url; video.classList.remove("hidden"); $("game-preview-image").classList.add("hidden");
     video.muted=true; video.playsInline=true; video.play().catch(()=>{});
   } catch(error) { console.warn("Game preview",error); }
 }
 async function loadGameTables(gameId) {
   const host=$("game-tables-grid");
-  const emptyCard=i=>`<div class="game-table-card"><b>Mesa ${String(i+1).padStart(2,"0")}</b><small>Sem partida aberta</small><span>Disponível</span></div>`;
+  selectedPreviewRoom=null;
+  const maxPlayers={nante:4,sueca:4,burro:4,dama:2,pesca:4,queimess:4}[gameId]||4;
+  const emptyCard=i=>`<button type="button" class="game-table-card is-selectable" data-table-create="${i+1}"><b>Mesa ${String(i+1).padStart(2,"0")}</b><small>Sem partida aberta</small><span>Disponível · criar mesa</span><em>Seleccionar</em></button>`;
   host.innerHTML=Array.from({length:4},(_,i)=>emptyCard(i)).join("");
-  if(!isSupabaseReady) return;
+  $("game-table-count").textContent="4 mesas";
+  if(!isSupabaseReady) { bindTableSelection(host,[]); return; }
   try {
-    const {data,error}=await supabase.from("game_rooms").select("id,room_code,status,max_players,created_at,game_players(user_id,seat,status)").eq("game_id",gameId).eq("visibility","public").in("status",["waiting","active"]).order("created_at",{ascending:false}).limit(40);
+    const {data,error}=await supabase.from("game_rooms").select("id,room_code,status,max_players,created_at,game_players(user_id,seat,status)").eq("game_id",gameId).eq("visibility","public").in("status",["waiting","active"]).order("created_at",{ascending:false}).limit(60);
     if(error) throw error;
     const rooms=data||[];
-    const roomCards=rooms.map((room,i)=>{
-      const count=(room.game_players||[]).filter(player=>player.status!=="left").length;
-      const full=count>=room.max_players;
-      return `<div class="game-table-card ${full?"is-full":""}"><b>Mesa ${String(i+1).padStart(2,"0")}</b><small>${room.status==="active"?"A decorrer":"À espera de jogadores"} · ${count}/${room.max_players}</small><span>${full?"Lotada":"Vaga disponível"}</span><button type="button" class="secondary-button" data-room="${room.id}" disabled title="A entrada em mesas existentes requer o fluxo seguro de adesão em tempo real.">${full?"Mesa cheia":"Entrar"}</button></div>`;
+    const visibleRooms=rooms.slice(0,4);
+    const cards=visibleRooms.map((room,i)=>{
+      const players=(room.game_players||[]).filter(player=>player.status!=="left");
+      const count=players.length; const full=count>=room.max_players;
+      const canJoin=room.status==="waiting"&&!full;
+      const tableNo=i+1;
+      return `<button type="button" class="game-table-card ${full?"is-full":"is-selectable"}" data-room="${room.id}" data-table-number="${tableNo}" ${canJoin?"":"disabled"}><b>Mesa ${String(tableNo).padStart(2,"0")}</b><small>${room.status==="active"?"Partida em curso":"À espera de jogadores"} · ${count}/${room.max_players}</small><span>${full?"Lotada":room.status==="active"?"Em curso":"Vaga disponível"}</span>${canJoin?"<em>Seleccionar</em>":""}</button>`;
     });
-    const openSlots=Math.max(0,4-roomCards.length);
-    const cards=[...roomCards,...Array.from({length:openSlots},(_,i)=>emptyCard(roomCards.length+i))];
-    if(roomCards.length>=4 && roomCards.slice(0,4).every((_,i)=>{const r=rooms[i];return (r.game_players||[]).filter(p=>p.status!=="left").length>=r.max_players;})) cards.push(`<div class="game-table-card"><b>Mesa ${String(cards.length+1).padStart(2,"0")}</b><small>Nova mesa</small><span>Disponível</span></div>`);
-    host.innerHTML=cards.join("");
-    $("game-table-count").textContent=`${cards.length} ${cards.length===1?"mesa":"mesas"}`;
-  } catch(error) { console.warn("Game tables",error); host.innerHTML=Array.from({length:4},(_,i)=>emptyCard(i)).join(""); }
+    const allFourFull=visibleRooms.length>=4&&visibleRooms.every(room=>room.status!=="waiting"||(room.game_players||[]).filter(p=>p.status!=="left").length>=room.max_players);
+    const visible=[...cards];
+    while(visible.length<4) visible.push(emptyCard(visible.length));
+    if(allFourFull) visible.push(emptyCard(visible.length));
+    host.innerHTML=visible.join("");
+    $("game-table-count").textContent=`${visible.length} ${visible.length===1?"mesa":"mesas"}`;
+    bindTableSelection(host,rooms);
+  } catch(error) {
+    console.warn("Game tables",error);
+    host.innerHTML=Array.from({length:4},(_,i)=>emptyCard(i)).join("");
+    bindTableSelection(host,[]);
+    $("game-feedback").textContent="Não foi possível carregar as mesas. Podes tentar novamente.";
+  }
 }
-
-function launchPreviewGame() {
+function bindTableSelection(host,rooms) {
+  host.querySelectorAll("[data-room],[data-table-create]").forEach(card=>card.addEventListener("click",()=>{
+    host.querySelectorAll(".game-table-card").forEach(item=>item.classList.remove("selected"));
+    card.classList.add("selected");
+    const room=rooms.find(item=>item.id===card.dataset.room);
+    selectedPreviewRoom=room?{id:room.id,number:Number(card.dataset.tableNumber),room}:{id:null,number:Number(card.dataset.tableCreate),create:true};
+    $("game-feedback").textContent=`Mesa ${String(selectedPreviewRoom.number).padStart(2,"0")} seleccionada. Clica em Jogar agora para entrar.`;
+  }));
+}
+async function joinSelectedTable(gameId) {
+  if(!state.user) throw new Error("Entra na tua conta para escolher uma mesa.");
+  if(!selectedPreviewRoom) throw new Error("Selecciona primeiro uma mesa.");
+  const roomMax={nante:4,sueca:4,burro:4,dama:2,pesca:4,queimess:4}[gameId]||4;
+  if(selectedPreviewRoom.create) {
+    const roomCode=`JDB-${crypto.randomUUID().replace(/-/g,"").slice(0,8).toUpperCase()}`;
+    const {data:room,error}=await supabase.from("game_rooms").insert({game_id:gameId,created_by:state.user.id,room_code:roomCode,visibility:"public",status:"waiting",max_players:roomMax,points_entry:0}).select("id").single();
+    if(error) throw error;
+    const {error:playerError}=await supabase.from("game_players").insert({room_id:room.id,user_id:state.user.id,seat:1,status:"joined"});
+    if(playerError) throw playerError;
+    return;
+  }
+  const room=selectedPreviewRoom.room;
+  if(room.status!=="waiting") throw new Error("Esta partida já começou e ainda não permite novas entradas.");
+  const players=(room.game_players||[]).filter(player=>player.status!=="left");
+  if(players.some(player=>player.user_id===state.user.id)) return;
+  const occupied=new Set(players.map(player=>Number(player.seat)));
+  let seat=1; while(occupied.has(seat)&&seat<=room.max_players) seat++;
+  if(seat>room.max_players) throw new Error("Esta mesa acabou de ficar lotada. Escolhe outra mesa.");
+  const {error}=await supabase.from("game_players").insert({room_id:room.id,user_id:state.user.id,seat,status:"joined"});
+  if(error) throw error;
+}
+async function launchPreviewGame() {
   const gameId=selectedPreviewGameId;
   if(!gameId) return;
   const playable=["nante","sueca","burro","dama"];
   if(!state.user && playable.includes(gameId)) { pendingGameId=gameId; hideModal("game-modal"); openAuth("signup"); $("auth-feedback").textContent="Cria uma conta gratuita ou entra para começares a jogar."; return; }
-  if(playable.includes(gameId)) recordGameStart(gameId);
-  hideModal("game-modal");
-  const game=getGame(gameId); state.selectedGame=game;
-  if(gameId==="nante") startNante(); else if(gameId==="sueca") startSueca(); else if(gameId==="burro") startBurro(); else if(gameId==="dama") startDama();
-  else { $("game-modal-description").textContent=t("gamePending"); showModal("game-modal"); }
-}
-async function loadFeatureCarousel() {
-  if(!isSupabaseReady) return;
+  if(!selectedPreviewRoom) { $("game-feedback").textContent="Selecciona uma mesa antes de continuar."; return; }
+  const button=$("launch-preview-game"); button.disabled=true;
   try {
-    const {data,error}=await supabase.from("home_carousel_items").select("id,title,caption,media_url,media_type,display_seconds,sort_order,game_id").eq("is_active",true).order("sort_order",{ascending:true});
+    if(playable.includes(gameId)) {
+      await joinSelectedTable(gameId);
+      activeTableNumber=selectedPreviewRoom.number;
+      showActiveTableNumber();
+      await recordGameStart(gameId);
+    }
+    hideModal("game-modal");
+    const game=getGame(gameId); state.selectedGame=game;
+    if(gameId==="nante") startNante(); else if(gameId==="sueca") startSueca(); else if(gameId==="burro") startBurro(); else if(gameId==="dama") startDama();
+    else { $("game-modal-description").textContent=t("gamePending"); showModal("game-modal"); }
+  } catch(error) { $("game-feedback").textContent=error.message||"Não foi possível entrar nesta mesa."; }
+  finally { button.disabled=false; }
+}
+function showActiveTableNumber() {
+  document.querySelectorAll("[data-active-table]").forEach(node=>{node.textContent=activeTableNumber?`MESA ${String(activeTableNumber).padStart(2,"0")}`:"";node.classList.toggle("hidden",!activeTableNumber);});
+}
+
+async function loadFeatureCarousel() {
+  if(!isSupabaseReady) { renderFeatureCarousel(); return; }
+  try {
+    const {data,error}=await supabase.from("home_carousel_items").select("id,title,caption,media_url,media_type,display_seconds,sort_order,game_id").eq("is_active",true).order("sort_order",{ascending:true}).order("created_at",{ascending:true});
     if(error) throw error;
-    featureCarouselItems=data||[]; renderFeatureCarousel();
-  } catch(error) { console.warn("Homepage carousel",error); }
+    featureCarouselItems=data||[]; featureCarouselIndex=0; renderFeatureCarousel();
+  } catch(error) { console.warn("Homepage carousel",error); featureCarouselItems=[]; renderFeatureCarousel(); }
 }
 function renderFeatureCarousel() {
   const media=$("feature-carousel-media"); if(!media) return;
-  if(featureCarouselTimer) clearInterval(featureCarouselTimer);
-  if(!featureCarouselItems.length) { media.innerHTML='<div class="feature-carousel-empty">Jogos da Banda</div>'; return; }
+  if(carouselTimeout) clearTimeout(carouselTimeout);
+  if(!featureCarouselItems.length) {
+    const gameImages=[...document.querySelectorAll("[data-game-image]")].filter((node,index,array)=>array.findIndex(x=>x.dataset.gameImage===node.dataset.gameImage)===index&&node.currentSrc);
+    if(gameImages.length) { const image=gameImages[featureCarouselIndex%gameImages.length]; media.innerHTML=`<img src="${image.currentSrc}" alt="${image.dataset.gameImage}">`; carouselTimeout=setTimeout(()=>{featureCarouselIndex=(featureCarouselIndex+1)%gameImages.length;renderFeatureCarousel();},2000); }
+    else media.innerHTML='<div class="feature-carousel-empty">Jogos da Banda</div>';
+    return;
+  }
   const item=featureCarouselItems[featureCarouselIndex%featureCarouselItems.length];
-  media.innerHTML=item.media_type==="video"?`<video autoplay muted loop playsinline src="${item.media_url}" aria-label="${item.title||"Destaque"}"></video>`:`<img src="${item.media_url}" alt="${item.title||"Destaque"}">`;
+  const safeUrl=String(item.media_url||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+  const safeTitle=String(item.title||"Destaque").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  media.innerHTML=item.media_type==="video"?`<video autoplay muted loop playsinline preload="metadata" src="${safeUrl}" aria-label="${safeTitle}"></video>`:`<img src="${safeUrl}" alt="${safeTitle}">`;
   $("feature-carousel-caption").textContent=item.caption||item.title||"Clássicos, amigos e bons momentos.";
-  featureCarouselTimer=setInterval(()=>{featureCarouselIndex=(featureCarouselIndex+1)%featureCarouselItems.length;renderFeatureCarousel();},Math.max(2,Number(item.display_seconds)||2)*1000);
+  const seconds=Math.max(2,Math.min(30,Number(item.display_seconds)||2));
+  carouselTimeout=setTimeout(()=>{featureCarouselIndex=(featureCarouselIndex+1)%featureCarouselItems.length;renderFeatureCarousel();},seconds*1000);
 }
 function openFeatureDetail() {
   const item=featureCarouselItems[featureCarouselIndex%Math.max(1,featureCarouselItems.length)];
@@ -985,7 +1058,7 @@ async function performSignOut() {
   catch (error) { toast(error.message || "Sign out failed."); }
 }
 function renderInstallAvailability() {
-  const installed = isStandalone();
+  const installed = isInstalled();
   const homeCard = $("home-install-card");
   const profileButton = $("install-app-button");
   const headerButton = $("header-install-button");
@@ -1013,7 +1086,7 @@ function showInstallHelp() {
   showModal("install-modal");
 }
 async function requestAppInstall() {
-  if (isStandalone()) {
+  if (isInstalled()) {
     toast(t("installedMessage"));
     renderInstallAvailability();
     return;
@@ -1055,6 +1128,8 @@ function setupInstallExperience() {
     renderInstallAvailability();
   });
   window.addEventListener("appinstalled", () => {
+    pwaInstalled = true;
+    localStorage.setItem("jdb-pwa-installed", "true");
     deferredInstallPrompt = null;
     renderInstallAvailability();
     toast(t("installDone"));
@@ -1064,7 +1139,13 @@ function setupInstallExperience() {
   $("home-install-button").addEventListener("click", requestAppInstall);
   $("header-install-button").addEventListener("click", requestAppInstall);
   $("install-modal-close").addEventListener("click", () => hideModal("install-modal"));
+  pwaInstalled = isStandalone() || localStorage.getItem("jdb-pwa-installed") === "true";
   renderInstallAvailability();
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(apps => {
+      if (apps?.length) { pwaInstalled = true; localStorage.setItem("jdb-pwa-installed", "true"); renderInstallAvailability(); }
+    }).catch(() => {});
+  }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) renderInstallAvailability();
   });
@@ -1073,12 +1154,12 @@ function setupInstallExperience() {
 function setupEvents() {
   $("launch-preview-game")?.addEventListener("click", launchPreviewGame);
   $("feature-carousel-open")?.addEventListener("click", openFeatureDetail);
-  $("profile-detail-close")?.addEventListener("click",()=>$("profile-detail-modal").classList.add("hidden"));
   loadFeatureCarousel();
   document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.tab)));
   document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.go)));
   document.querySelectorAll("[data-game]").forEach(button => button.addEventListener("click", () => showGame(button.dataset.game)));
-  document.querySelectorAll("[data-close=\"game-modal\"]").forEach(button=>button.addEventListener("click",()=>{const v=$("game-preview-video");v.pause();v.removeAttribute("src");v.load();}));
+  document.querySelectorAll('[data-close="game-modal"]').forEach(button=>button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();hideModal("game-modal");}));
+  $("profile-detail-close")?.addEventListener("click",()=>hideModal("profile-detail-modal"));
   document.querySelectorAll("[data-filter]").forEach(button => button.addEventListener("click", () => {
     document.querySelectorAll("[data-filter]").forEach(item => item.classList.toggle("selected", item === button));
     document.querySelectorAll("[data-category]").forEach(card => { card.classList.toggle("hidden", button.dataset.filter !== "all" && card.dataset.category !== button.dataset.filter); });
@@ -1103,7 +1184,7 @@ function setupEvents() {
 }
 async function init() {
   restoreScreen();
-  loadGameAssets();
+  await loadGameAssets();
   renderLanguage();
   setupEvents();
   if (isSupabaseReady) {
@@ -1114,12 +1195,14 @@ async function init() {
         const account = await loadAccount(state.user).catch(error => { console.warn("Account profile:", error); return null; });
         if (state.profile && account) state.profile.membership_tier = account.membership_tier;
       }
-      onAuthChange(async user => {
+      onAuthChange(user => {
         state.user = user;
-        state.profile = user ? await loadProfile(user).catch(() => null) : null;
-        const account = await loadAccount(user).catch(error => { console.warn("Account profile:", error); return null; });
-        if (state.profile && account) state.profile.membership_tier = account.membership_tier;
-        renderAuth();
+        Promise.resolve().then(async () => {
+          state.profile = user ? await loadProfile(user).catch(() => null) : null;
+          const account = await loadAccount(user).catch(error => { console.warn("Account profile:", error); return null; });
+          if (state.profile && account) state.profile.membership_tier = account.membership_tier;
+          renderAuth();
+        }).catch(error => console.warn("Auth state refresh:", error));
       });
     } catch (error) { console.error("Supabase initialisation:", error); }
   } else console.info("Preview mode: configure js/config.js to enable Supabase authentication.");
