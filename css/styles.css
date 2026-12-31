@@ -1035,7 +1035,7 @@
 
 /* v2.29 carousel: single-slide cross-fade; brand artwork is a real first slide */
 .feature-carousel-media{transition:opacity .42s ease,filter .42s ease;opacity:1;will-change:opacity}
-.feature-carousel-media.carousel-fade-out{opacity:0;filter:blur(3px)}
+.feature-carousel-media{transition:opacity .55s ease-in-out,filter .55s ease-in-out;will-change:opacity}.feature-carousel-media.carousel-fade-out{opacity:0;filter:blur(1.5px)}
 .feature-carousel-brand-art{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 65% 50%,#d4f36a18,transparent 48%)}
 .brand-art-ring{position:absolute;width:250px;height:210px;border:1px solid #d4f36a35;border-radius:50%;transform:rotate(-22deg)}
 .brand-art-die{position:absolute;display:grid;place-items:center;width:96px;height:96px;border-radius:27px;background:linear-gradient(145deg,#d9f47c,#94b53d);color:#233020;font-size:49px;box-shadow:0 20px 60px #050c0b66;transform:rotate(12deg)}
