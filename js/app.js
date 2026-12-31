@@ -2,6 +2,7 @@ import { state, setLanguage } from "./state.js";
 import { applyTranslations } from "./i18n.js";
 import { signIn, signUp, signOut, loadProfile, onAuthChange, getCurrentUser } from "./auth.js";
 import { isSupabaseReady } from "./supabase-client.js";
+import { loadAccount, recordGameStart } from "./profile.js";
 import { games, getGame } from "./games/registry.js";
 import { createSuecaState, playSuecaCard, chooseSuecaAiCard, getSuecaCardLabel, getLegalSuecaCards } from "./games/engines/sueca.js";
 import { createDamaState, getDamaLegalMoves, applyDamaMove, chooseDamaAiMove } from "./games/engines/dama.js";
@@ -70,6 +71,8 @@ function renderAuth() {
   const user = state.user;
   const displayName = state.profile?.display_name || user?.user_metadata?.display_name || user?.email?.split("@")[0] || t("guest");
   const initial = displayName.slice(0, 1).toUpperCase();
+  const memberBadge = document.querySelector("#profile-card-membership");
+  if (memberBadge) memberBadge.textContent = state.profile?.membership_tier === "premium" ? "PREMIUM" : "FREE";
   $("profile-button").textContent = initial;
   $("profile-avatar-large").textContent = initial;
   $("profile-display-name").textContent = user ? displayName : t("visitor");
@@ -135,6 +138,7 @@ function showGame(gameId) {
     return;
   }
 
+  if (["nante", "sueca", "burro", "dama"].includes(gameId)) recordGameStart(gameId);
   if (gameId === "nante") { state.selectedGame = game; startNante(); return; }
   if (gameId === "sueca") { state.selectedGame = game; startSueca(); return; }
   if (gameId === "burro") { state.selectedGame = game; startBurro(); return; }
@@ -845,6 +849,7 @@ async function handleAuthSubmit(event) {
       }
       state.user = data.user;
       state.profile = await loadProfile(state.user).catch(() => null);
+      await loadAccount(state.user).catch(error => console.warn("Account profile:", error));
       renderAuth();
       hideModal("auth-modal");
       const gameId = pendingGameId;
@@ -856,6 +861,7 @@ async function handleAuthSubmit(event) {
       const data = await signIn(email, password, rememberMe);
       state.user = data.user;
       state.profile = await loadProfile(state.user).catch(() => null);
+      await loadAccount(state.user).catch(error => console.warn("Account profile:", error));
       renderAuth();
       hideModal("auth-modal");
       const gameId = pendingGameId;
@@ -871,7 +877,7 @@ async function handleAuthSubmit(event) {
   }
 }
 async function performSignOut() {
-  try { await signOut(); state.user = null; state.profile = null; renderAuth(); toast(t("signedOut")); navigate("home"); }
+  try { await signOut(); state.user = null; state.profile = null; await loadAccount(null); renderAuth(); toast(t("signedOut")); navigate("home"); }
   catch (error) { toast(error.message || "Sign out failed."); }
 }
 function renderInstallAvailability() {
@@ -994,11 +1000,13 @@ async function init() {
       state.user = await getCurrentUser();
       if (state.user) {
         state.profile = await loadProfile(state.user).catch(() => null);
+        await loadAccount(state.user).catch(error => console.warn("Account profile:", error));
         navigate("games");
       }
       onAuthChange(async user => {
         state.user = user;
         state.profile = user ? await loadProfile(user).catch(() => null) : null;
+        await loadAccount(user).catch(error => console.warn("Account profile:", error));
         renderAuth();
       });
     } catch (error) { console.error("Supabase initialisation:", error); }
