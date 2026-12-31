@@ -985,13 +985,21 @@
   .guest-join-actions .text-button{align-self:center}
 }
 
-/* v2.24.0 — account and membership management */
-.account-panel{margin:18px 0;padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
-.account-panel h2{margin:7px 0 14px;font:800 21px Manrope,sans-serif;letter-spacing:-.6px}
-.account-panel-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}.account-panel-head small{color:var(--muted);overflow-wrap:anywhere}
-.account-avatar{width:58px;height:58px;flex:0 0 58px;overflow:hidden}.account-avatar img{width:100%;height:100%;object-fit:cover}
-.account-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
-.account-facts>div{min-width:0;padding:12px;border:1px solid var(--line);border-radius:13px;background:#ffffff05}
-.account-facts small{display:block;color:var(--muted);font-size:9px;letter-spacing:.8px;margin-bottom:6px}.account-facts b{font-size:12px;overflow-wrap:anywhere}
-.account-form{display:grid;gap:9px;margin-top:18px}.account-form label{font-size:11px;color:var(--muted);font-weight:700}.account-form input,.account-form select,.admin-search input{width:100%;min-height:44px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);color:var(--ink);outline:none}.account-form input:focus,.admin-search input:focus{border-color:var(--lime)}.account-form button{margin-top:8px;justify-self:start}.account-feedback{min-height:18px;color:var(--lime);font-size:12px}.account-feedback.error{color:var(--coral)}.account-hint{color:var(--muted);font-size:12px;line-height:1.6}.membership-summary{position:relative}.membership-summary>.member-level{position:absolute;right:18px;top:18px}.admin-search{display:flex;gap:8px;margin:14px 0}.admin-search button{flex:0 0 auto}.admin-user{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line)}.admin-user>div{min-width:0;display:grid;gap:4px}.admin-user small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.admin-user button{flex:0 0 auto}.admin-results{font-size:13px}.admin-panel{border-color:#d4f36a55}
-@media(max-width:520px){.account-panel{padding:16px}.account-facts{grid-template-columns:1fr 1fr}.account-facts>div:last-child{grid-column:1/-1}.admin-search{display:grid}.admin-search button{width:100%}}
+/* v2.26 — refined navigation and uploaded game artwork */
+.header-icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.nav-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.premium-gem{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#d4f36a12;color:var(--lime)}
+.premium-gem svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.game-art,.catalog-art{position:relative;overflow:hidden}
+.game-art-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s ease;z-index:2}
+.game-art-image.has-image{opacity:1}
+.game-art:has(.game-art-image.has-image)>span:not(.game-art-image),.catalog-art:has(.game-art-image.has-image)>.catalog-mark,.catalog-art:has(.game-art-image.has-image)>small{opacity:0}
+.game-assets-admin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+.game-asset-upload{display:flex;flex-direction:column;gap:8px;padding:13px;border:1px solid var(--line);border-radius:13px;background:#ffffff05}
+.game-asset-upload>span{font:800 11px Manrope;text-transform:capitalize}
+.game-asset-upload input{width:100%;font-size:9px;color:var(--muted)}
+.game-asset-upload small{font-size:9px;color:var(--lime)}
+.live-games-list{display:grid;gap:10px;margin-top:12px}
+.live-games-list .account-hint{padding:16px;border:1px dashed var(--line);border-radius:14px}
+.steps-list>div>i{min-width:48px;font-size:8px;letter-spacing:.5px}
+@media(max-width:420px){.game-assets-admin{grid-template-columns:1fr}}
