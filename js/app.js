@@ -14,6 +14,7 @@ const $ = id => document.getElementById(id);
 const languageButton = $("language-toggle");
 let deferredInstallPrompt = null;
 let installPromptBusy = false;
+let pendingGameId = null;
 let suecaState = null;
 let burroState = null;
 let burroAiTimer = null;
@@ -78,6 +79,27 @@ function renderAuth() {
   $("signout-button").classList.toggle("hidden", !user);
   $("profile-login").classList.toggle("hidden", Boolean(user));
   $("profile-button").setAttribute("aria-label", user ? `Perfil de ${displayName}` : "Perfil");
+
+  const guestJoinCard = $("guest-join-card");
+  if (guestJoinCard) {
+    guestJoinCard.classList.toggle("hidden", Boolean(user));
+    $("guest-join-kicker").textContent = state.language === "pt" ? "ENTRA NA BANDA" : "JOIN THE BANDA";
+    $("guest-join-title").textContent = state.language === "pt"
+      ? "Cria a tua conta gratuita para jogar."
+      : "Create your free account to play.";
+    $("guest-join-description").textContent = state.language === "pt"
+      ? "Explora a plataforma e conhece os jogos à vontade. Para iniciar uma partida, cria uma conta ou entra na tua."
+      : "Explore the platform and discover the games. Register or log in when you are ready to play.";
+    $("home-signup-button").innerHTML = state.language === "pt"
+      ? "Criar conta gratuita <b>→</b>"
+      : "Create a free account <b>→</b>";
+    $("home-login-button").textContent = state.language === "pt"
+      ? "Já tenho conta? Entrar"
+      : "Already have an account? Log in";
+    $("keep-signed-in-label").textContent = state.language === "pt"
+      ? "Manter sessão iniciada neste dispositivo"
+      : "Keep me signed in on this device";
+  }
 }
 function navigate(screen) {
   const valid = ["home", "games", "play", "rewards", "profile"].includes(screen) ? screen : "home";
@@ -95,11 +117,24 @@ function openAuth(mode = "login") {
   $("auth-password").autocomplete = signup ? "new-password" : "current-password";
   $("auth-submit").innerHTML = signup ? (state.language === "pt" ? "Criar conta <b>→</b>" : "Create account <b>→</b>") : (state.language === "pt" ? "Entrar <b>→</b>" : "Log in <b>→</b>");
   $("auth-feedback").textContent = "";
+  $("keep-signed-in").checked = false;
   showModal("auth-modal");
 }
 function showGame(gameId) {
   const game = getGame(gameId);
   if (!game) return;
+
+  // Guests can browse every game description, but cannot launch a playable game.
+  const playableGameIds = ["nante", "sueca", "burro", "dama"];
+  if (!state.user && playableGameIds.includes(gameId)) {
+    pendingGameId = gameId;
+    openAuth("signup");
+    $("auth-feedback").textContent = state.language === "pt"
+      ? "Cria uma conta gratuita ou entra para começares a jogar."
+      : "Create a free account or log in to start playing.";
+    return;
+  }
+
   if (gameId === "nante") { state.selectedGame = game; startNante(); return; }
   if (gameId === "sueca") { state.selectedGame = game; startSueca(); return; }
   if (gameId === "burro") { state.selectedGame = game; startBurro(); return; }
@@ -796,20 +831,44 @@ async function handleAuthSubmit(event) {
   try {
     const email = $("auth-email").value.trim();
     const password = $("auth-password").value;
+    const rememberMe = $("keep-signed-in").checked;
+
     if (state.authMode === "signup") {
       const name = $("auth-name").value.trim();
       if (!name) throw new Error(state.language === "pt" ? "Indica o teu nome de jogador." : "Enter a player name.");
-      const data = await signUp(email, password, name);
-      $("auth-feedback").textContent = data.session ? (state.language === "pt" ? "Conta criada com sucesso." : "Account created.") : (state.language === "pt" ? "Confirma o teu email para activar a conta." : "Check your email to activate your account.");
-      if (data.session) { state.user = data.user; state.profile = await loadProfile(state.user).catch(() => null); renderAuth(); hideModal("auth-modal"); }
-    } else {
-      const data = await signIn(email, password);
+      const data = await signUp(email, password, name, rememberMe);
+      if (!data.session) {
+        $("auth-feedback").textContent = state.language === "pt"
+          ? "Conta criada. Confirma o teu email para activar a conta. Depois, entra para jogar."
+          : "Account created. Confirm your email to activate it, then log in to play.";
+        return;
+      }
       state.user = data.user;
       state.profile = await loadProfile(state.user).catch(() => null);
-      renderAuth(); hideModal("auth-modal"); toast(t("signedIn"));
+      renderAuth();
+      hideModal("auth-modal");
+      const gameId = pendingGameId;
+      pendingGameId = null;
+      if (gameId) showGame(gameId);
+      else navigate("games");
+      toast(state.language === "pt" ? "Conta criada com sucesso. Bem-vindo à Banda!" : "Account created. Welcome to the Banda!");
+    } else {
+      const data = await signIn(email, password, rememberMe);
+      state.user = data.user;
+      state.profile = await loadProfile(state.user).catch(() => null);
+      renderAuth();
+      hideModal("auth-modal");
+      const gameId = pendingGameId;
+      pendingGameId = null;
+      if (gameId) showGame(gameId);
+      else navigate("games");
+      toast(t("signedIn"));
     }
-  } catch (error) { $("auth-feedback").textContent = error.message || "Authentication failed."; }
-  finally { button.disabled = false; }
+  } catch (error) {
+    $("auth-feedback").textContent = error.message || "Authentication failed.";
+  } finally {
+    button.disabled = false;
+  }
 }
 async function performSignOut() {
   try { await signOut(); state.user = null; state.profile = null; renderAuth(); toast(t("signedOut")); navigate("home"); }
@@ -912,6 +971,8 @@ function setupEvents() {
   languageButton.addEventListener("click", () => { state.language = state.language === "pt" ? "en" : "pt"; renderLanguage(); renderAuth(); });
   $("login-open").addEventListener("click", () => openAuth("login"));
   $("signup-open").addEventListener("click", () => openAuth("signup"));
+  $("home-signup-button").addEventListener("click", () => openAuth("signup"));
+  $("home-login-button").addEventListener("click", () => openAuth("login"));
   $("profile-button").addEventListener("click", () => navigate("profile"));
   $("profile-login").addEventListener("click", () => openAuth("login"));
   $("signout-button").addEventListener("click", performSignOut);
@@ -931,8 +992,15 @@ async function init() {
   if (isSupabaseReady) {
     try {
       state.user = await getCurrentUser();
-      if (state.user) state.profile = await loadProfile(state.user).catch(() => null);
-      onAuthChange(async user => { state.user = user; state.profile = user ? await loadProfile(user).catch(() => null) : null; renderAuth(); });
+      if (state.user) {
+        state.profile = await loadProfile(state.user).catch(() => null);
+        navigate("games");
+      }
+      onAuthChange(async user => {
+        state.user = user;
+        state.profile = user ? await loadProfile(user).catch(() => null) : null;
+        renderAuth();
+      });
     } catch (error) { console.error("Supabase initialisation:", error); }
   } else console.info("Preview mode: configure js/config.js to enable Supabase authentication.");
   renderAuth();
