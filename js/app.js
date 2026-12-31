@@ -44,8 +44,9 @@ let nanteAiTimer = null;
 let nanteAudioContext = null;
 let nanteAnimatedPiece = null;
 let nantePendingMotion = null;
-const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-const isInstalled = () => pwaInstalled || isStandalone() || localStorage.getItem("jdb-pwa-installed") === "true";
+const isStandalone = () => ["standalone", "fullscreen", "minimal-ui"].some(mode => window.matchMedia(`(display-mode: ${mode})`).matches) || window.navigator.standalone === true;
+const isNativeAppShell = () => Boolean(window.Capacitor?.isNativePlatform?.() || window.ReactNativeWebView || /;\s*wv\)|Capacitor|JogosDaBandaApp/i.test(navigator.userAgent));
+const isInstalled = () => isNativeAppShell() || isStandalone() || pwaInstalled || localStorage.getItem("jdb-pwa-installed") === "true";
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const translations = {
   pt: { guest:"jogador", home:"Início", gamePending:"Este jogo ainda está a ser preparado. Estamos a confirmar as regras e a desenvolver a experiência antes de abrir as partidas.", notify:"A lista de notificações será activada numa próxima versão.", premium:"A subscrição Premium é activada manualmente pela administração. Pagamentos automáticos ainda não estão disponíveis.", signedIn:"Sessão iniciada.", signedOut:"Sessão terminada.", loginLabel:"Entrar ou criar conta", logout:"Terminar sessão", visitor:"Visitante", emailHint:"Entra para sincronizar a tua conta", language:"Português", installApp:"Instalar aplicação", installAction:"Instalar", installCardTitle:"Leva a Banda contigo.", installCardText:"Instala a aplicação para abrir mais rápido, directamente do teu ecrã inicial.", installReady:"Disponível", installUnavailable:"Ver instruções", installDone:"Aplicação instalada", installModalTitle:"Instala a aplicação.", installModalText:"Adiciona Jogos da Banda ao teu ecrã inicial para uma experiência mais rápida e imersiva.", gotIt:"Entendi", iosInstall:"No Safari, toca em Partilhar e escolhe ‘Adicionar ao ecrã principal’. Depois confirma em ‘Adicionar’.", androidInstall:"Se a janela de instalação não aparecer, abre o menu do Chrome (⋮) e escolhe ‘Instalar aplicação’ ou ‘Adicionar ao ecrã inicial’.", desktopInstall:"Usa o ícone de instalação na barra de endereço do teu navegador, ou procura ‘Instalar Jogos da Banda’ no menu do navegador.", installedMessage:"Jogos da Banda já está instalado neste dispositivo.", installFailed:"Não foi possível abrir a instalação. Consulta as instruções.", about:"Jogos da Banda é uma plataforma de jogos criada para aproximar pessoas através dos clássicos que fazem parte da nossa cultura." },
@@ -298,28 +299,46 @@ async function loadFeatureCarousel() {
   try {
     const {data,error}=await supabase.from("home_carousel_items").select("id,title,caption,media_url,media_type,display_seconds,sort_order,game_id").eq("is_active",true).order("sort_order",{ascending:true}).order("created_at",{ascending:true});
     if(error) throw error;
-    featureCarouselItems=data||[]; featureCarouselIndex=0; renderFeatureCarousel();
+    featureCarouselItems=data||[]; featureCarouselIndex=-1; renderFeatureCarousel();
   } catch(error) { console.warn("Homepage carousel",error); featureCarouselItems=[]; renderFeatureCarousel(); }
 }
 function renderFeatureCarousel() {
-  const media=$("feature-carousel-media"); if(!media) return;
-  if(carouselTimeout) clearTimeout(carouselTimeout);
-  if(!featureCarouselItems.length) {
-    const gameImages=[...document.querySelectorAll("[data-game-image]")].filter((node,index,array)=>array.findIndex(x=>x.dataset.gameImage===node.dataset.gameImage)===index&&node.currentSrc);
-    if(gameImages.length) { const image=gameImages[featureCarouselIndex%gameImages.length]; media.innerHTML=`<img src="${image.currentSrc}" alt="${image.dataset.gameImage}">`; carouselTimeout=setTimeout(()=>{featureCarouselIndex=(featureCarouselIndex+1)%gameImages.length;renderFeatureCarousel();},2000); }
-    else media.innerHTML='<div class="feature-carousel-empty">Jogos da Banda</div>';
-    return;
-  }
-  const item=featureCarouselItems[featureCarouselIndex%featureCarouselItems.length];
-  const safeUrl=String(item.media_url||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-  const safeTitle=String(item.title||"Destaque").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  media.innerHTML=item.media_type==="video"?`<video autoplay muted loop playsinline preload="metadata" src="${safeUrl}" aria-label="${safeTitle}"></video>`:`<img src="${safeUrl}" alt="${safeTitle}">`;
-  $("feature-carousel-caption").textContent=item.caption||item.title||"Clássicos, amigos e bons momentos.";
-  const seconds=Math.max(2,Math.min(30,Number(item.display_seconds)||2));
-  carouselTimeout=setTimeout(()=>{featureCarouselIndex=(featureCarouselIndex+1)%featureCarouselItems.length;renderFeatureCarousel();},seconds*1000);
+  const media = $("feature-carousel-media");
+  if (!media) return;
+  if (carouselTimeout) clearTimeout(carouselTimeout);
+
+  const renderSlide = () => {
+    // The original brand artwork is always the first slide and is shown for 3 seconds.
+    if (featureCarouselIndex < 0) {
+      media.innerHTML = `<div class="feature-carousel-brand-art" aria-hidden="true"><span class="brand-art-ring"></span><span class="brand-art-die">✣</span><span class="brand-art-card brand-art-card-a">♠</span><span class="brand-art-card brand-art-card-b">♥</span><span class="brand-art-token">JDB</span></div>`;
+      $("feature-carousel-caption").textContent = "Clássicos, amigos e bons momentos. Tudo num só lugar.";
+      carouselTimeout = setTimeout(() => { featureCarouselIndex = 0; renderFeatureCarousel(); }, 3000);
+      return;
+    }
+    if (!featureCarouselItems.length) {
+      featureCarouselIndex = -1;
+      renderSlide();
+      return;
+    }
+    const item = featureCarouselItems[featureCarouselIndex % featureCarouselItems.length];
+    const safeUrl = String(item.media_url || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+    const safeTitle = String(item.title || "Destaque").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    media.innerHTML = item.media_type === "video"
+      ? `<video autoplay muted loop playsinline preload="metadata" src="${safeUrl}" aria-label="${safeTitle}"></video>`
+      : `<img src="${safeUrl}" alt="${safeTitle}">`;
+    $("feature-carousel-caption").textContent = item.caption || item.title || "Clássicos, amigos e bons momentos.";
+    const seconds = Math.max(2, Math.min(30, Number(item.display_seconds) || 3));
+    carouselTimeout = setTimeout(() => {
+      featureCarouselIndex = (featureCarouselIndex + 1) % featureCarouselItems.length;
+      renderFeatureCarousel();
+    }, seconds * 1000);
+  };
+  media.classList.add("carousel-fade-out");
+  setTimeout(() => { media.classList.remove("carousel-fade-out"); renderSlide(); }, 420);
 }
+
 function openFeatureDetail() {
-  const item=featureCarouselItems[featureCarouselIndex%Math.max(1,featureCarouselItems.length)];
+  const item=featureCarouselIndex >= 0 ? featureCarouselItems[featureCarouselIndex % Math.max(1,featureCarouselItems.length)] : null;
   if(!item) { navigate("games"); return; }
   const host=$("feature-detail-content");
   host.innerHTML=`<div class="feature-detail-media">${item.media_type==="video"?`<video autoplay muted loop playsinline src="${item.media_url}"></video>`:`<img src="${item.media_url}" alt="${item.title||"Destaque"}">`}</div><span class="overline">DESTAQUE DA BANDA</span><h2>${item.title||"Jogos da Banda"}</h2><p>${item.caption||""}</p><button class="primary-button" id="feature-detail-games">Ver jogos <b>→</b></button>`;
