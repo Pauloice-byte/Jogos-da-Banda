@@ -34,6 +34,7 @@ export async function loadAccount(nextUser) {
       if (!result.error && Array.isArray(result.data) && result.data[0]) membership = result.data[0];
     }
   }
+  await loadGameAssets();
   renderAccount();
   return user ? {...(profile || {}), membership_tier: membership?.membership_tier || profile?.membership_tier || "free"} : null;
 }
@@ -121,9 +122,14 @@ async function loadAdmin() {
   const {data, error} = await supabase.rpc("is_admin");
   if (error || data !== true) { admin = false; host.innerHTML = ""; return; }
   admin = true;
-  host.innerHTML = `<section class="account-panel admin-panel"><span class="overline">ADMINISTRAÇÃO</span><h2>Gestão de membros</h2>
+  host.innerHTML = `<section class="account-panel admin-panel"><span class="overline">ADMINISTRAÇÃO</span><h2>Imagens dos jogos</h2>
+    <p class="account-hint">Carrega ou substitui as imagens que aparecem na página inicial e na colecção Jogos.</p>
+    <div class="game-assets-admin">${["nante","sueca","pesca","dama","burro","queimess"].map(id=>`<label class="game-asset-upload"><span>${id[0].toUpperCase()+id.slice(1)}</span><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" data-upload-game="${id}"><small id="asset-status-${id}">Escolher imagem</small></label>`).join("")}</div>
+    <small id="game-assets-feedback" class="account-feedback" aria-live="polite"></small></section>
+    <section class="account-panel admin-panel"><span class="overline">ADMINISTRAÇÃO</span><h2>Gestão de membros</h2>
     <form id="admin-search-form" class="admin-search"><input id="admin-search" placeholder="Pesquisar username, nome ou email"><button class="secondary-button">Pesquisar</button></form>
     <div id="admin-results" class="admin-results">A carregar utilizadores…</div></section>`;
+  host.querySelectorAll("[data-upload-game]").forEach(input => input.addEventListener("change", uploadGameAsset));
   $("admin-search-form").addEventListener("submit", searchAdminUsers);
   await searchAdminUsers();
 }
@@ -182,4 +188,36 @@ function editMember(id, name, tier, status, endsAt) {
 
 function membershipDateValue(date) {
   return Number.isNaN(date.getTime()) ? "" : dateTimeLocal(date);
+}
+
+export async function loadGameAssets() {
+  if (!isSupabaseReady) return;
+  try {
+    const {data,error}=await supabase.from("game_assets").select("game_id,public_url,updated_at");
+    if(error) throw error;
+    (data||[]).forEach(asset=>{
+      document.querySelectorAll(`[data-game-image="${asset.game_id}"]`).forEach(img=>{img.src=asset.public_url;img.classList.add("has-image");});
+    });
+  } catch(error) { console.warn("Game images",error); }
+}
+async function uploadGameAsset(event) {
+  const input=event.currentTarget; const gameId=input.dataset.uploadGame; const file=input.files?.[0];
+  if(!file||!admin||!user) return;
+  const status=$("asset-status-"+gameId); const feedbackNode=$("game-assets-feedback");
+  if(!["image/png","image/jpeg","image/webp","image/avif"].includes(file.type)){feedbackNode.textContent="Formato inválido. Usa PNG, JPG, WebP ou AVIF.";return;}
+  if(file.size>5*1024*1024){feedbackNode.textContent="A imagem não pode ultrapassar 5 MB.";return;}
+  status.textContent="A carregar…";
+  try {
+    const ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/avif":"avif"})[file.type];
+    const path=`${gameId}.${ext}`;
+    const {error:uploadError}=await supabase.storage.from("game-art").upload(path,file,{upsert:true,contentType:file.type,cacheControl:"3600"});
+    if(uploadError) throw uploadError;
+    const {data:publicData}=supabase.storage.from("game-art").getPublicUrl(path);
+    const publicUrl=`${publicData.publicUrl}?v=${Date.now()}`;
+    const {error:dbError}=await supabase.from("game_assets").upsert({game_id:gameId,storage_path:path,public_url:publicUrl,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"game_id"});
+    if(dbError) throw dbError;
+    document.querySelectorAll(`[data-game-image="${gameId}"]`).forEach(img=>{img.src=publicUrl;img.classList.add("has-image");});
+    status.textContent="Imagem actualizada"; feedbackNode.textContent=`Imagem de ${gameId} actualizada.`;
+  } catch(error) { status.textContent="Falha no envio"; feedbackNode.textContent=error.message||"Não foi possível carregar a imagem."; }
+  finally { input.value=""; }
 }

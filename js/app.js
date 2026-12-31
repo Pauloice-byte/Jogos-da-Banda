@@ -2,7 +2,7 @@ import { state, setLanguage } from "./state.js";
 import { applyTranslations } from "./i18n.js";
 import { signIn, signUp, signOut, loadProfile, onAuthChange, getCurrentUser } from "./auth.js";
 import { isSupabaseReady } from "./supabase-client.js";
-import { loadAccount, recordGameStart } from "./profile.js";
+import { loadAccount, loadGameAssets, recordGameStart } from "./profile.js";
 import { games, getGame } from "./games/registry.js";
 import { createSuecaState, playSuecaCard, chooseSuecaAiCard, getSuecaCardLabel, getLegalSuecaCards } from "./games/engines/sueca.js";
 import { createDamaState, getDamaLegalMoves, applyDamaMove, chooseDamaAiMove } from "./games/engines/dama.js";
@@ -104,11 +104,50 @@ function renderAuth() {
       : "Keep me signed in on this device";
   }
 }
-function navigate(screen) {
-  const valid = ["home", "games", "play", "rewards", "profile"].includes(screen) ? screen : "home";
+const APP_SCREENS = ["home", "games", "play", "rewards", "profile"];
+let navigatingFromHistory = false;
+function renderScreen(screen, scroll = true) {
+  const valid = APP_SCREENS.includes(screen) ? screen : "home";
   document.querySelectorAll("[data-screen]").forEach(section => section.classList.toggle("active", section.dataset.screen === valid));
   document.querySelectorAll("[data-tab]").forEach(button => button.classList.toggle("active", button.dataset.tab === valid));
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  document.documentElement.dataset.appScreen = valid;
+  if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
+}
+function navigate(screen, options = {}) {
+  const valid = APP_SCREENS.includes(screen) ? screen : "home";
+  const current = document.documentElement.dataset.appScreen || "home";
+  if (current === valid) return;
+  renderScreen(valid, options.scroll !== false);
+  try {
+    if (!options.fromHistory && !navigatingFromHistory) history.pushState({ jdbScreen: valid }, "", `#${valid}`);
+    localStorage.setItem("jdb-current-screen", valid);
+  } catch (error) { console.warn("Navigation state", error); }
+}
+function restoreScreen() {
+  const fromHash = location.hash.replace(/^#/, "");
+  const stored = localStorage.getItem("jdb-current-screen");
+  const screen = APP_SCREENS.includes(fromHash) ? fromHash : (APP_SCREENS.includes(stored) ? stored : "home");
+  history.replaceState({ jdbScreen: screen }, "", `#${screen}`);
+  renderScreen(screen, false);
+  window.addEventListener("popstate", event => {
+    const openModal = document.querySelector(".modal-backdrop:not(.hidden)");
+    if (openModal) {
+      openModal.classList.add("hidden");
+      const current = document.documentElement.dataset.appScreen || "home";
+      history.pushState({ jdbScreen: current }, "", `#${current}`);
+      return;
+    }
+    const target = event.state?.jdbScreen || location.hash.replace(/^#/, "") || "home";
+    navigatingFromHistory = true;
+    renderScreen(APP_SCREENS.includes(target) ? target : "home", true);
+    localStorage.setItem("jdb-current-screen", APP_SCREENS.includes(target) ? target : "home");
+    navigatingFromHistory = false;
+  });
+  window.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !document.querySelector(".modal-backdrop:not(.hidden)")) {
+      if (history.state?.jdbScreen && history.length > 1) history.back();
+    }
+  });
 }
 function openAuth(mode = "login") {
   state.authMode = mode;
@@ -243,7 +282,7 @@ function renderSueca() {
   const visibleTrick = s.trick.length ? s.trick : (s.lastTrick?.plays || []);
   const newestTrickIndex = s.trick.length ? s.trick.length - 1 : -1;
   const trickCards = visibleTrick.map((play,index) => `<div class="trick-play trick-seat-${play.player}">${suecaCardMarkup(play.card, false, index === newestTrickIndex ? "is-new-play" : "")}<small>${suecaPlayerName(play.player)}</small></div>`).join("");
-  const seats = [1, 2, 3].map(player => `<div class="sueca-player player-${player} ${s.currentPlayer === player && s.phase === "playing" ? "is-turn" : ""}"><span class="player-avatar">${player === 2 ? "✦" : suecaPlayerName(player).slice(0,1)}</span><span class="player-copy"><b>${suecaPlayerName(player)}</b><small>${player === 2 ? (state.language === "pt" ? "A tua equipa" : "Your team") : (state.language === "pt" ? "Adversário" : "Opponent")}</small></span>${s.dealer === player ? '<i class="dealer-chip">D</i>' : ""}<span class="back-cards" aria-label="10 cartas">${Array.from({length:s.hands[player].length},()=>'<i></i>').join("")}</span></div>`).join("");
+  const seats = [1, 2, 3].map(player => `<div class="sueca-player player-${player} ${s.currentPlayer === player && s.phase === "playing" ? "is-turn" : ""}"><span class="player-avatar">${player === 2 ? "" : suecaPlayerName(player).slice(0,1)}</span><span class="player-copy"><b>${suecaPlayerName(player)}</b><small>${player === 2 ? (state.language === "pt" ? "A tua equipa" : "Your team") : (state.language === "pt" ? "Adversário" : "Opponent")}</small></span>${s.dealer === player ? '<i class="dealer-chip">D</i>' : ""}<span class="back-cards" aria-label="10 cartas">${Array.from({length:s.hands[player].length},()=>'<i></i>').join("")}</span></div>`).join("");
   const isOver = s.phase !== "playing";
   const legalCards = new Set(getLegalSuecaCards(s, 0).map(card => card.id));
   const isHumanTurn = s.currentPlayer === 0 && !isOver && !suecaIsDealing;
@@ -995,6 +1034,8 @@ function setupEvents() {
   setupInstallExperience();
 }
 async function init() {
+  restoreScreen();
+  loadGameAssets();
   renderLanguage();
   setupEvents();
   if (isSupabaseReady) {
@@ -1004,7 +1045,6 @@ async function init() {
         state.profile = await loadProfile(state.user).catch(() => null);
         const account = await loadAccount(state.user).catch(error => { console.warn("Account profile:", error); return null; });
         if (state.profile && account) state.profile.membership_tier = account.membership_tier;
-        navigate("games");
       }
       onAuthChange(async user => {
         state.user = user;
