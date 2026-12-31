@@ -308,35 +308,50 @@ function renderFeatureCarousel() {
   if (carouselTimeout) clearTimeout(carouselTimeout);
 
   const renderSlide = () => {
-    // The original brand artwork is always the first slide and is shown for 3 seconds.
-    if (featureCarouselIndex < 0) {
+    // Brand artwork is the first slide in the sequence, never a permanent overlay.
+    if (featureCarouselIndex < 0 || !featureCarouselItems.length) {
+      featureCarouselIndex = -1;
       media.innerHTML = `<div class="feature-carousel-brand-art" aria-hidden="true"><span class="brand-art-ring"></span><span class="brand-art-die">✣</span><span class="brand-art-card brand-art-card-a">♠</span><span class="brand-art-card brand-art-card-b">♥</span><span class="brand-art-token">JDB</span></div>`;
       $("feature-carousel-caption").textContent = "Clássicos, amigos e bons momentos. Tudo num só lugar.";
-      carouselTimeout = setTimeout(() => { featureCarouselIndex = 0; renderFeatureCarousel(); }, 3000);
+      // With no admin slides, leave the original brand slide visible; do not loop/flicker.
+      if (featureCarouselItems.length) {
+        carouselTimeout = setTimeout(() => {
+          featureCarouselIndex = 0;
+          renderFeatureCarousel();
+        }, 3000);
+      }
       return;
     }
-    if (!featureCarouselItems.length) {
+
+    const item = featureCarouselItems[featureCarouselIndex];
+    if (!item) {
       featureCarouselIndex = -1;
-      renderSlide();
+      renderFeatureCarousel();
       return;
     }
-    const item = featureCarouselItems[featureCarouselIndex % featureCarouselItems.length];
-    const safeUrl = String(item.media_url || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-    const safeTitle = String(item.title || "Destaque").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const safeUrl = String(item.media_url || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    const safeTitle = String(item.title || "Destaque").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     media.innerHTML = item.media_type === "video"
       ? `<video autoplay muted loop playsinline preload="metadata" src="${safeUrl}" aria-label="${safeTitle}"></video>`
       : `<img src="${safeUrl}" alt="${safeTitle}">`;
+    const video = media.querySelector("video");
+    if (video) { video.muted = true; video.play().catch(() => {}); }
     $("feature-carousel-caption").textContent = item.caption || item.title || "Clássicos, amigos e bons momentos.";
     const seconds = Math.max(2, Math.min(30, Number(item.display_seconds) || 3));
     carouselTimeout = setTimeout(() => {
-      featureCarouselIndex = (featureCarouselIndex + 1) % featureCarouselItems.length;
+      featureCarouselIndex += 1;
+      if (featureCarouselIndex >= featureCarouselItems.length) featureCarouselIndex = -1;
       renderFeatureCarousel();
     }, seconds * 1000);
   };
-  media.classList.add("carousel-fade-out");
-  setTimeout(() => { media.classList.remove("carousel-fade-out"); renderSlide(); }, 420);
-}
 
+  // Cross-fade the outgoing slide, swap content while transparent, then fade in.
+  media.classList.add("carousel-fade-out");
+  setTimeout(() => {
+    renderSlide();
+    requestAnimationFrame(() => media.classList.remove("carousel-fade-out"));
+  }, 260);
+}
 function openFeatureDetail() {
   const item=featureCarouselIndex >= 0 ? featureCarouselItems[featureCarouselIndex % Math.max(1,featureCarouselItems.length)] : null;
   if(!item) { navigate("games"); return; }
