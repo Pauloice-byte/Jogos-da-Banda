@@ -55,7 +55,7 @@ export function renderAccount() {
   host.innerHTML = `
     <section class="account-panel">
       <div class="account-panel-head"><div class="profile-avatar account-avatar">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="Foto de perfil">` : esc(name.slice(0,1).toUpperCase())}</div>
-      <div><span class="overline">PERFIL DO JOGADOR</span><h2>${esc(name)}</h2><small>@${esc(p.username || "sem-username")} · ${esc(user.email || "")}</small></div></div>
+      <div><span class="overline">PERFIL DO JOGADOR</span><h2>${esc(name)}</h2><small>@${esc(p.username || "sem-username")} · ${esc(user.email || "")}</small></div><button type="button" class="profile-detail-trigger" data-profile-popup="player">Ver jogador</button></div>
       <div class="account-facts"><div><small>CONTA CRIADA</small><b>${dateText(p.created_at || user.created_at)}</b></div><div><small>PAÍS</small><b>${esc(p.country || "AO")}</b></div><div><small>IDIOMA</small><b>${esc(p.preferred_language || "pt")}</b></div></div>
       <form id="profile-edit-form" class="account-form">
         <label for="profile-name-input">Nome de apresentação</label><input id="profile-name-input" maxlength="40" required value="${esc(name)}">
@@ -68,8 +68,13 @@ export function renderAccount() {
       <div class="account-facts" id="membership-facts"><div><small>ESTADO</small><b>${statusText(subStatus)}</b></div><div><small>VÁLIDO ATÉ</small><b>${dateText(membership?.ends_at)}</b></div><div><small>PREÇO</small><b>${tier === "premium" ? "1.000 Kz/mês" : "Grátis"}</b></div></div>
       <p class="account-hint">${tier === "premium" ? "A tua membership é gerida pela administração." : "A activação Premium é feita pela administração. Pagamentos automáticos ainda não estão activos."}</p>
     </section>
-    <section class="account-panel"><span class="overline">ACTIVIDADE</span><h2>Resumo de actividade</h2><div id="activity-summary" class="account-facts"><div><small>JOGOS INICIADOS</small><b>A carregar…</b></div><div><small>JOGOS DIFERENTES</small><b>—</b></div><div><small>ÚLTIMA ACTIVIDADE</small><b>—</b></div></div></section>`;
+    <section class="account-panel activity-panel"><div class="account-panel-heading"><div><span class="overline">ACTIVIDADE</span><h2>Resumo de actividade</h2></div><button type="button" class="profile-detail-trigger" data-profile-popup="activity">Ver resumo</button></div><div id="activity-summary" class="account-facts"><div><small>JOGOS INICIADOS</small><b>A carregar…</b></div><div><small>JOGOS DIFERENTES</small><b>—</b></div><div><small>ÚLTIMA ACTIVIDADE</small><b>—</b></div></div></section>`;
   $("profile-edit-form")?.addEventListener("submit", saveProfile);
+  host.querySelectorAll("[data-profile-popup]").forEach(button=>button.addEventListener("click",()=>{
+    const panel=button.closest(".account-panel"); const modal=document.getElementById("profile-detail-modal"); const content=document.getElementById("profile-detail-content");
+    if(!modal||!content||!panel) return; content.innerHTML=panel.innerHTML; content.querySelectorAll("button,form").forEach(b=>b.remove());
+    modal.classList.remove("hidden"); modal.setAttribute("aria-hidden","false");
+  }));
   loadActivity();
   loadAdmin();
 }
@@ -124,14 +129,60 @@ async function loadAdmin() {
   admin = true;
   host.innerHTML = `<section class="account-panel admin-panel"><span class="overline">ADMINISTRAÇÃO</span><h2>Imagens dos jogos</h2>
     <p class="account-hint">Carrega ou substitui as imagens que aparecem na página inicial e na colecção Jogos.</p>
-    <div class="game-assets-admin">${["nante","sueca","pesca","dama","burro","queimess"].map(id=>`<label class="game-asset-upload"><span>${id[0].toUpperCase()+id.slice(1)}</span><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" data-upload-game="${id}"><small id="asset-status-${id}">Escolher imagem</small></label>`).join("")}</div>
+    <div class="game-assets-admin">${["nante","sueca","pesca","dama","burro","queimess"].map(id=>`<div class="game-asset-upload"><b>${id[0].toUpperCase()+id.slice(1)}</b><label>Imagem<input type="file" accept="image/png,image/jpeg,image/webp,image/avif" data-upload-game="${id}"></label><label>Vídeo curto<input type="file" accept="video/mp4,video/webm,video/quicktime" data-upload-preview="${id}"></label><small id="asset-status-${id}">Escolher imagem ou vídeo</small></div>`).join("")}</div>
     <small id="game-assets-feedback" class="account-feedback" aria-live="polite"></small></section>
+    <section class="account-panel admin-panel"><span class="overline">ADMINISTRAÇÃO</span><h2>Carrossel da página inicial</h2><p class="account-hint">Adiciona imagens ou vídeos sem som. Define título, ordem e duração de cada destaque.</p><form id="carousel-upload-form" class="account-form"><label for="carousel-title">Título</label><input id="carousel-title" maxlength="80" required><label for="carousel-caption">Descrição curta</label><input id="carousel-caption" maxlength="160"><label for="carousel-order">Ordem</label><input id="carousel-order" type="number" min="1" value="1"><label for="carousel-duration">Duração (segundos)</label><input id="carousel-duration" type="number" min="2" max="30" value="2"><label for="carousel-media">Imagem ou vídeo</label><input id="carousel-media" type="file" accept="image/png,image/jpeg,image/webp,image/avif,video/mp4,video/webm,video/quicktime" required><button class="primary-button">Adicionar destaque</button><small id="carousel-feedback" class="account-feedback" aria-live="polite"></small></form><div id="carousel-admin-list" class="carousel-admin-list"></div></section>
     <section class="account-panel admin-panel"><span class="overline">ADMINISTRAÇÃO</span><h2>Gestão de membros</h2>
     <form id="admin-search-form" class="admin-search"><input id="admin-search" placeholder="Pesquisar username, nome ou email"><button class="secondary-button">Pesquisar</button></form>
     <div id="admin-results" class="admin-results">A carregar utilizadores…</div></section>`;
   host.querySelectorAll("[data-upload-game]").forEach(input => input.addEventListener("change", uploadGameAsset));
+  host.querySelectorAll("[data-upload-preview]").forEach(input => input.addEventListener("change", uploadGamePreview));
+  $("carousel-upload-form").addEventListener("submit", uploadCarouselItem);
+  loadCarouselAdmin();
   $("admin-search-form").addEventListener("submit", searchAdminUsers);
   await searchAdminUsers();
+}
+
+async function uploadGamePreview(event) {
+  const input=event.currentTarget, gameId=input.dataset.uploadPreview, file=input.files?.[0];
+  if(!file||!admin||!user) return;
+  const status=$("asset-status-"+gameId), feedbackNode=$("game-assets-feedback");
+  if(!["video/mp4","video/webm","video/quicktime"].includes(file.type)){feedbackNode.textContent="Formato de vídeo inválido. Usa MP4, WebM ou MOV.";return;}
+  if(file.size>25*1024*1024){feedbackNode.textContent="O vídeo não pode ultrapassar 25 MB.";return;}
+  status.textContent="A carregar vídeo…";
+  try {
+    const ext=({"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"})[file.type];
+    const path=`previews/${gameId}.${ext}`;
+    const {error:upErr}=await supabase.storage.from("game-art").upload(path,file,{upsert:true,contentType:file.type,cacheControl:"3600"}); if(upErr) throw upErr;
+    const {data}=supabase.storage.from("game-art").getPublicUrl(path);
+    const {error}=await supabase.from("game_previews").upsert({game_id:gameId,storage_path:path,preview_url:data.publicUrl,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"game_id"}); if(error) throw error;
+    status.textContent="Vídeo actualizado"; feedbackNode.textContent=`Pré-visualização de ${gameId} actualizada.`;
+  } catch(error){status.textContent="Falha no vídeo";feedbackNode.textContent=error.message||"Não foi possível carregar o vídeo.";}
+}
+async function uploadCarouselItem(event) {
+  event.preventDefault(); if(!admin||!user) return;
+  const file=$("carousel-media").files?.[0], feedbackNode=$("carousel-feedback"); if(!file) return;
+  const imageTypes=["image/png","image/jpeg","image/webp","image/avif"], videoTypes=["video/mp4","video/webm","video/quicktime"];
+  const mediaType=videoTypes.includes(file.type)?"video":imageTypes.includes(file.type)?"image":null;
+  if(!mediaType){feedbackNode.textContent="Formato não suportado.";return;}
+  if(file.size>(mediaType==="video"?35:8)*1024*1024){feedbackNode.textContent="Ficheiro demasiado grande.";return;}
+  feedbackNode.textContent="A carregar…";
+  try {
+    const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"");
+    const path=`carousel/${crypto.randomUUID()}.${ext}`;
+    const {error:upErr}=await supabase.storage.from("home-carousel").upload(path,file,{upsert:false,contentType:file.type,cacheControl:"3600"}); if(upErr) throw upErr;
+    const {data}=supabase.storage.from("home-carousel").getPublicUrl(path);
+    const {error}=await supabase.from("home_carousel_items").insert({title:$("carousel-title").value.trim(),caption:$("carousel-caption").value.trim(),media_url:data.publicUrl,storage_path:path,media_type:mediaType,sort_order:Number($("carousel-order").value)||1,display_seconds:Number($("carousel-duration").value)||2,created_by:user.id,is_active:true}); if(error) throw error;
+    feedbackNode.textContent="Destaque adicionado."; $("carousel-upload-form").reset(); await loadCarouselAdmin();
+  } catch(error){feedbackNode.textContent=error.message||"Falha ao adicionar destaque.";}
+}
+async function loadCarouselAdmin(){
+  const host=$("carousel-admin-list"); if(!host||!admin) return;
+  const {data,error}=await supabase.from("home_carousel_items").select("id,title,sort_order,display_seconds,is_active").order("sort_order",{ascending:true});
+  if(error){host.textContent="Não foi possível carregar os destaques.";return;}
+  host.innerHTML=(data||[]).map(item=>`<div class="carousel-admin-row"><span><b>${esc(item.title)}</b><small>${item.is_active?"Activo":"Oculto"}</small></span><label>Ordem<input type="number" min="1" value="${item.sort_order}" data-carousel-order="${item.id}"></label><label>Segundos<input type="number" min="2" max="30" value="${item.display_seconds}" data-carousel-duration="${item.id}"></label><button type="button" class="secondary-button" data-carousel-save="${item.id}">Guardar</button><button type="button" class="secondary-button" data-carousel-toggle="${item.id}" data-active="${item.is_active}">${item.is_active?"Ocultar":"Activar"}</button></div>`).join("")||"Ainda não existem destaques.";
+  host.querySelectorAll("[data-carousel-save]").forEach(button=>button.addEventListener("click",async()=>{const id=button.dataset.carouselSave;const sort=Number(host.querySelector(`[data-carousel-order="${id}"]`).value);const duration=Number(host.querySelector(`[data-carousel-duration="${id}"]`).value);if(!Number.isInteger(sort)||sort<1||!Number.isInteger(duration)||duration<2||duration>30){feedback("carousel-feedback","Ordem ou duração inválida.",true);return;}const {error}=await supabase.from("home_carousel_items").update({sort_order:sort,display_seconds:duration}).eq("id",id);if(error){feedback("carousel-feedback",error.message,true);return;}feedback("carousel-feedback","Destaque actualizado.");await loadCarouselAdmin();}));
+  host.querySelectorAll("[data-carousel-toggle]").forEach(button=>button.addEventListener("click",async()=>{const {error}=await supabase.from("home_carousel_items").update({is_active:button.dataset.active!=="true"}).eq("id",button.dataset.carouselToggle);if(error){host.textContent=error.message;return;}await loadCarouselAdmin();}));
 }
 
 async function searchAdminUsers(event) {
