@@ -1,12 +1,14 @@
-import { supabase, isSupabaseReady } from "./supabase-client.js";
-export async function signIn(email, password) {
-  if (!isSupabaseReady) throw new Error("Supabase ainda não está configurado. Usa o modo de demonstração ou configura js/config.js.");
+import { supabase, isSupabaseReady, setRememberSession } from "./supabase-client.js";
+export async function signIn(email, password, rememberMe = false) {
+  if (!isSupabaseReady) throw new Error("Supabase ainda não está configurado. Configura js/config.js antes de iniciar sessão.");
+  setRememberSession(rememberMe);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
   return data;
 }
-export async function signUp(email, password, displayName) {
+export async function signUp(email, password, displayName, rememberMe = false) {
   if (!isSupabaseReady) throw new Error("Configura primeiro o Supabase para criar uma conta real.");
+  setRememberSession(rememberMe);
   const { data, error } = await supabase.auth.signUp({
     email, password, options: { data: { display_name: displayName } }
   });
